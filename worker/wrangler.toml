@@ -1,0 +1,17 @@
+name = "recoveryos-push"
+main = "src/index.js"
+compatibility_date = "2025-01-01"
+
+# Create a KV namespace first:  wrangler kv namespace create PUSH_KV
+# then paste the returned id below.
+kv_namespaces = [
+  { binding = "PUSH_KV", id = "b54ddc3b95af47a386c4cd50716c19ff" }
+]
+
+# Runs every minute — sends due push notifications.
+[triggers]
+crons = ["* * * * *"]
+
+[vars]
+VAPID_PUBLIC_KEY = "BB9KbxddR3cAd3RN9YNBPHG7t58KoqQ4uwUO3jCfzXPErUGGu2zFUvgqXIPY2jbHc3jY27UYQBTXjjImQMhGND8"
+FIREBASE_PROJECT_ID = "orangnight"

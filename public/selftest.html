@@ -1,0 +1,70 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>RecoveryOS — Self Test</title>
+<meta name="viewport" content="width=device-width, initial-scale=1"><link rel="stylesheet" href="site.css">
+<style>
+.wrap{max-width:720px;margin:0 auto;padding:30px 16px 60px}
+h1{font-size:1.5rem}.res{border-radius:12px;padding:12px 16px;margin:10px 0;font-size:.9rem;border:1px solid var(--line)}
+.pass{background:rgba(79,209,165,.1);border-color:rgba(79,209,165,.4);color:#b8f5e2}
+.fail{background:rgba(240,82,79,.1);border-color:rgba(240,82,79,.4);color:#ffc9c8}
+.warn{background:rgba(255,209,102,.08);border-color:rgba(255,209,102,.35);color:#ffe9b8}
+code{background:rgba(255,255,255,.08);padding:1px 6px;border-radius:6px;font-size:.85em}
+</style></head><body>
+<header class="top"><a class="brand" href="index.html">RecoveryOS</a><nav><a href="/app/">App</a></nav></header>
+<main class="wrap">
+<h1>Self test</h1>
+<p class="muted">Verifies every part of the deployment. Safe to run — the auth test creates a temporary account and deletes it.</p>
+<div id="out"><p class="muted">Running checks…</p></div>
+<div style="margin-top:16px"><button class="btn" id="auth">Run auth test (creates + deletes temp account)</button></div>
+</main>
+<script>
+const out = document.getElementById('out');
+const CFG = { apiKey:'', databaseURL:'' };
+function line(cls, name, detail){ out.insertAdjacentHTML('beforeend', `<div class="res ${cls}"><b>${name}</b> — ${detail}</div>`); }
+async function get(u,o){ try{ const r=await fetch(u,o); return {s:r.status, ok:r.ok, j:await r.json().catch(()=>null)} }catch(e){ return {err:e.message} } }
+const PAGES = ['/', '/app/', '/login.html', '/register.html', '/legal.html', '/surgery/surgery.html', '/sw.js', '/surgery/sw.js', '/manifest.webmanifest', '/icon.svg', '/firebase-config.js', '/site.css', '/ui.css'];
+(async()=>{
+  // 1) routes
+  for (const p of PAGES){ const r = await get(p); line(r.ok?'pass':'fail', 'GET '+p, r.ok? r.s : (r.err||('HTTP '+(r.s||'?')))); }
+  // 2) firebase-config reachable + parse
+  const fc = await get('/firebase-config.js');
+  if (fc.ok){ const t = await (await fetch('/firebase-config.js')).text(); const m = t.match(/apiKey:\s*"([^"]+)"/); const d = t.match(/databaseURL:\s*"([^"]+)"/);
+    CFG.apiKey = m&&m[1]; CFG.databaseURL = d&&d[1];
+    line(CFG.apiKey&&CFG.databaseURL?'pass':'warn','firebase-config.js','config '+(CFG.apiKey?'present':'MISSING')+(CFG.databaseURL?' + databaseURL':' — databaseURL missing'));
+  } else line('fail','firebase-config.js','HTTP '+fc.s);
+  // 3) RTDB rules: unauth read+write must be DENIED
+  if (CFG.databaseURL){
+    const ru = await get(CFG.databaseURL + '/.json');
+    line(ru.s===401||ru.s===403?'pass':'fail','RTDB unauth read', ru.s===401||ru.s===403?'denied (rules working)':'UNEXPECTED '+ru.s+' — rules may be open!');
+    const wu = await get(CFG.databaseURL + '/selftest_probe.json',{method:'PUT',headers:{'Content-Type':'application/json'},body:'1'});
+    line(wu.s===401||wu.s===403?'pass':'fail','RTDB unauth write', wu.s===401||wu.s===403?'denied (rules working)':'UNEXPECTED '+wu.s);
+  }
+  // 4) external APIs the app depends on
+  for (const [name,u] of [['Wikipedia summary','https://en.wikipedia.org/api/rest_v1/page/summary/Diabetes_mellitus'],['DuckDuckGo','https://api.duckduckgo.com/?q=test&format=json&no_html=1'],['openFDA','https://api.fda.gov/drug/label.json?search=openfda.brand_name:%22aspirin%22&limit=1'],['RxNav','https://rxnav.nlm.nih.gov/REST/approximateTerm.json?term=aspirin&maxEntries=1']]){
+    const r = await get(u); line(r.ok?'pass':'warn', name, r.ok?'reachable':'HTTP '+(r.s||r.err));
+  }
+  line('pass','Done','All checks complete.');
+})();
+document.getElementById('auth').onclick = async () => {
+  const b = document.getElementById('auth'); b.disabled = true;
+  if (!CFG.apiKey){ line('fail','Auth test','firebase-config.js did not load'); return; }
+  const email = 'selftest+' + Date.now() + '@orangnight.app', pw = 'Test1234!';
+  const su = await get('https://identitytoolkit.googleapis.com/v1/accounts:signUp?key=' + CFG.apiKey, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({email,password:pw,returnSecureToken:true})});
+  if (!su.ok || !su.j.idToken){
+    const code = su.j && su.j.error && su.j.error.message;
+    line('fail','Auth signUp', code==='OPERATION_NOT_ALLOWED' ? 'Email/Password provider NOT enabled — Firebase console → Authentication → Sign-in method' : ('HTTP '+su.s+' '+(code||'')));
+    b.disabled=false; return;
+  }
+  line('pass','Auth signUp','temp account created');
+  const idToken = su.j.idToken, uid = su.j.localId;
+  const base = CFG.databaseURL;
+  const wr = await get(base + '/users/' + uid + '/selftest.json?auth=' + idToken, {method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({ok:true,ts:Date.now()})});
+  line(wr.ok?'pass':'fail','RTDB authed write','HTTP '+wr.s);
+  const rd = await get(base + '/users/' + uid + '/selftest.json?auth=' + idToken);
+  line(rd.ok && rd.j && rd.j.ok?'pass':'fail','RTDB authed read',''+(rd.j&&rd.j.ok));
+  await get(base + '/users/' + uid + '/selftest.json?auth=' + idToken,{method:'DELETE'});
+  await get(base + '/users/' + uid + '.json?auth=' + idToken,{method:'DELETE'});
+  const del = await get('https://identitytoolkit.googleapis.com/v1/accounts:delete?key=' + CFG.apiKey, {method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({idToken})});
+  line(del.ok?'pass':'warn','Auth delete temp account','HTTP '+del.s+(del.ok?'':' — delete manually in Firebase console'));
+  line('pass','Auth test','complete');
+  b.disabled=false;
+};
+</script></body></html>

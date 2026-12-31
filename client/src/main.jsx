@@ -1,0 +1,73 @@
+import React, { useEffect, useState } from 'react';
+import { createRoot } from 'react-dom/client';
+import { onAuthStateChanged } from 'firebase/auth';
+import App from './App';
+import { auth, FB_ENABLED } from './firebase';
+import { bindUser, localMode, getState } from './store';
+import { ensurePush, syncPush } from './push';
+import './styles.css';
+
+function Splash() {
+  return (
+    <div className="splash">
+      <div className="splash-logo">RO</div>
+      <div className="splash-bar"><i /></div>
+      <small>RecoveryOS</small>
+    </div>
+  );
+}
+
+function Gate() {
+  const [user, setUser] = useState(null);
+  const [ready, setReady] = useState(false);
+
+  useEffect(() => {
+    if (!FB_ENABLED) { localMode(); setReady(true); return; }
+    return onAuthStateChanged(auth, u => {
+      if (u) {
+        localStorage.removeItem('onLocal');
+        setUser(u); bindUser(u); ensurePush();
+      } else if (localStorage.getItem('onLocal')) {
+        localMode(); setUser({ uid: 'local', isLocal: true });
+      } else {
+        location.replace('/login.html');
+        return;
+      }
+      // populate S.user with profile
+      import('./store').then(m => m.pull && m.pull());
+      setReady(true);
+    });
+  }, []);
+
+  if (!ready) return <Splash />;
+  return <App />;
+}
+
+// daily reminder + timed alerts ticker
+setInterval(() => {
+  const S = getState();
+  if (S.settings?.notify === false || !('Notification' in window) || Notification.permission !== 'granted') return;
+  const now = new Date(), key = now.toLocaleDateString('en-CA') + now.getHours() + ':' + now.getMinutes();
+  if (now.getHours() === 9 && now.getMinutes() === 0 && !S._reminded && (S.docs || []).length) {
+    S._reminded = key; localStorage.setItem('on1', JSON.stringify(S));
+    try { new Notification('RecoveryOS', { body: 'How are you feeling today? Open Insights for a quick check.', icon: '/icon.svg' }); } catch (e) {}
+  }
+  for (const a of S.alerts || []) if (a.on !== false && a.time) {
+    const [h, m] = a.time.split(':').map(Number);
+    if (now.getHours() === h && now.getMinutes() === m && a._last !== key) {
+      a._last = key; localStorage.setItem('on1', JSON.stringify(S));
+      try { new Notification('RecoveryOS alert: ' + a.label, { body: a.text.slice(0, 140), icon: '/icon.svg' }); } catch (e) {}
+    }
+  }
+  // keep the push worker's schedule in sync when alert times change
+  const sig = JSON.stringify([(S.alerts || []).filter(a => a.on !== false && a.time).map(a => a.time + a.label),
+    (S.meds || []).flatMap(m => (m.times || []).map(t => t + m.name)),
+    (S.appts || []).map(a => a.dt + a.title),
+    S.settings?.notify !== false ? S.settings?.checkinTime || '09:00' : null]);
+  if (sig !== S._pushSig) { S._pushSig = sig; syncPush(); }
+}, 30000);
+
+// PWA
+if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+
+createRoot(document.getElementById('root')).render(<Gate />);

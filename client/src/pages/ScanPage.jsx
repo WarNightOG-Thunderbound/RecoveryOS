@@ -1,0 +1,501 @@
+import { useRef, useState, useEffect } from 'react';
+import { motion } from 'framer-motion';
+import { ScanFace, Camera, Video, Brain, Download, AlertTriangle, CheckCircle2, ChevronRight, Trash2, Circle, CircleDot } from 'lucide-react';
+import { useStore, mutate, today } from '../store';
+import { Card } from '../components/ui';
+import { TESTS, TEST_BY_ID } from '../tests';
+import { psychProfile } from '../psych';
+
+/* ---------- face analysis (on-device, face-api.js landmarks) ---------- */
+let modelsReady = null;
+function loadModels() {
+  if (modelsReady) return modelsReady;
+  modelsReady = (async () => {
+    const URI = 'https://cdn.jsdelivr.net/gh/justadudewhohacks/face-api.js@master/weights';
+    await Promise.all([
+      window.faceapi.nets.tinyFaceDetector.loadFromUri(URI),
+      window.faceapi.nets.faceLandmark68Net.loadFromUri(URI),
+    ]);
+    return true;
+  })();
+  modelsReady.catch(() => { modelsReady = null; });
+  return modelsReady;
+}
+
+function regionStats(data, x0, y0, w, h, W) {
+  let r = 0, g = 0, b = 0, n = 0, red = 0, bright = 0;
+  const H = Math.floor(data.length / 4 / W);           // actual image height in px
+  const x1 = Math.min(W, Math.ceil(x0 + w)), y1 = Math.min(H, Math.ceil(y0 + h));
+  const xs = Math.max(0, Math.floor(x0)), ys = Math.max(0, Math.floor(y0));
+  for (let y = ys; y < y1; y++) for (let x = xs; x < x1; x++) {
+    const i = (y * W + x) * 4;
+    if (i + 2 >= data.length) continue;
+    const R = data[i], G = data[i + 1], B = data[i + 2];
+    r += R; g += G; b += B; n++;
+    if (R > 140 && R > G * 1.18 && R > B * 1.12) red++;
+    if (R > 225 && G > 225 && B > 225) bright++;
+  }
+  if (!n) return { lum: 128, red: 0, bright: 0 };
+  return { lum: (0.2126 * r + 0.7152 * g + 0.0722 * b) / n, red: red / n, bright: bright / n };
+}
+
+// eye-band darkness used for the glasses/obscured-eyes check
+function eyeStats(data, pts, W) {
+  let lum = 0, n = 0;
+  for (const [i0, i1] of [[36, 41], [42, 47]]) {
+    const eye = pts.slice(i0, i1 + 1);
+    const ex = eye.reduce((a, p) => a + p.x, 0) / eye.length;
+    const eyT = Math.min(...eye.map(p => p.y)), eyB = Math.max(...eye.map(p => p.y));
+    const ew = Math.max(...eye.map(p => p.x)) - Math.min(...eye.map(p => p.x));
+    const st = regionStats(data, ex - ew, eyT - 2, ew * 2, (eyB - eyT) * 2.2, W);
+    lum += st.lum; n++;
+  }
+  return n ? lum / n : 128;
+}
+
+async function metricsFromImage(img) {
+  const scale = Math.min(1, 480 / Math.max(img.width, img.height));
+  const W = Math.round(img.width * scale), H = Math.round(img.height * scale);
+  const cv = document.createElement('canvas'); cv.width = W; cv.height = H;
+  const cx = cv.getContext('2d', { willReadFrequently: true });
+  cx.drawImage(img, 0, 0, W, H);
+  const det = await window.faceapi.detectSingleFace(cv, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 })).withFaceLandmarks();
+  const box = det ? det.detection.box : { x: W * 0.2, y: H * 0.15, width: W * 0.6, height: H * 0.7 };
+  const pts = det ? det.landmarks.positions : null;
+  const data = cx.getImageData(0, 0, W, H).data;
+  const { x, y, width: bw, height: bh } = box;
+
+  let underL = 0, underN = 0;
+  if (pts) {
+    for (const [i0, i1] of [[36, 41], [42, 47]]) {
+      const eye = pts.slice(i0, i1 + 1);
+      const ex = eye.reduce((a, p) => a + p.x, 0) / eye.length;
+      const eyB = Math.max(...eye.map(p => p.y));
+      const ew = Math.max(...eye.map(p => p.x)) - Math.min(...eye.map(p => p.x));
+      const st = regionStats(data, ex - ew * 0.9, eyB + 2, ew * 1.8, ew * 1.1, W);
+      underL += st.lum; underN++;
+    }
+  }
+  const cheekL = (regionStats(data, x + bw * 0.12, y + bh * 0.62, bw * 0.18, bh * 0.16, W).lum +
+                  regionStats(data, x + bw * 0.7, y + bh * 0.62, bw * 0.18, bh * 0.16, W).lum) / 2;
+  const face = regionStats(data, x, y, bw, bh, W);
+  const under = underN ? underL / underN : cheekL * 0.92;
+  const eyeLum = pts ? eyeStats(data, pts, W) : face.lum;
+
+  // --- small detectors: blemish zones + oily shine ---
+  let blemishZones = 0;
+  const COLS = 8, ROWS = 6;
+  for (let gy = 0; gy < ROWS; gy++) for (let gx = 0; gx < COLS; gx++) {
+    const st = regionStats(data, x + (bw / COLS) * gx, y + (bh / ROWS) * gy, bw / COLS, bh / ROWS, W);
+    if (st.red > 0.07) blemishZones++;
+  }
+  const tzone = regionStats(data, x + bw * 0.32, y + bh * 0.02, bw * 0.36, bh * 0.3, W); // forehead/nose band
+  const shineRatio = tzone.bright;
+
+  return {
+    brightness: Math.round(face.lum),
+    darkCircle: +Math.max(0, Math.min(1, (cheekL - under) / Math.max(cheekL, 1))).toFixed(3),
+    redRatio: +face.red.toFixed(3),
+    eyeDark: pts ? +(eyeLum / Math.max(face.lum, 1)).toFixed(3) : 1,
+    blemishZones,
+    shineRatio: +shineRatio.toFixed(4),
+    faceFound: !!det,
+  };
+}
+
+function avgMetrics(list) {
+  const k = Object.keys(list[0]);
+  const out = {};
+  for (const key of k) {
+    const avg = list.reduce((a, m) => a + (m[key] || 0), 0) / list.length;
+    out[key] = key === 'faceFound' ? list.some(m => m.faceFound)
+      : key === 'blemishZones' ? Math.round(avg)
+      : +avg.toFixed(3);
+  }
+  out.brightness = Math.round(list.reduce((a, m) => a + m.brightness, 0) / list.length);
+  return out;
+}
+
+// ---- fusion layer: detectors -> named observations with explanations ----
+function buildResult(metrics) {
+  const obs = [];
+  let score = 100;
+
+  if (!metrics.faceFound) {
+    obs.push({ sev: 'warn', label: 'No face detected', detail: 'The photo may be too dark, blurry, or no face is visible — results are a rough whole-image estimate.', rec: 'Look at the camera, face centred, even lighting, no sunglasses.', conf: 'low' });
+    score -= 15;
+  }
+  if (metrics.brightness < 95) {
+    obs.push({ sev: 'warn', label: 'Very dim lighting', detail: 'Too dark to read skin tone reliably — pallor cannot be judged.', rec: 'Retake in bright, natural daylight — front-facing, no filters.', conf: 'medium' });
+    score -= 15;
+  } else if (metrics.brightness < 120) {
+    obs.push({ sev: 'info', label: 'Dim lighting', detail: 'Lighting is on the dark side — colour-based readings are less reliable.', rec: 'Move near a window or face a lamp for a better scan.', conf: 'medium' });
+    score -= 6;
+  }
+  if (metrics.brightness > 215) {
+    obs.push({ sev: 'warn', label: 'Overexposed photo', detail: 'Too bright — skin detail is washed out.', rec: 'Avoid direct flash or standing against bright light.', conf: 'medium' });
+    score -= 10;
+  }
+  if (metrics.eyeDark < 0.45) {
+    obs.push({ sev: 'warn', label: 'Eyes possibly covered', detail: 'The eye region reads much darker than the face — sunglasses, glasses or heavy shadow may be blocking the view.', rec: 'Remove eyewear, keep eyes open and look at the camera.', conf: 'medium' });
+  }
+  if (metrics.darkCircle > 0.22) {
+    obs.push({ sev: 'bad', label: 'Pronounced under-eye darkness', detail: 'Dark circles can signal poor sleep, dehydration, allergies or iron/vitamin status — a photo cannot tell which.', rec: 'Prioritise 7–9 h sleep, hydrate through the day, and mention it at your next check-up.', conf: 'medium' });
+    score -= Math.min(35, metrics.darkCircle * 130);
+  } else if (metrics.darkCircle > 0.14) {
+    obs.push({ sev: 'info', label: 'Mild under-eye shadows', detail: 'Slight darkness under the eyes — often just tiredness or lighting.', rec: 'A good night\u2019s sleep usually settles this.', conf: 'low' });
+    score -= Math.min(20, metrics.darkCircle * 80);
+  }
+  if (metrics.blemishZones >= 6) {
+    obs.push({ sev: 'bad', label: 'Many blemish clusters', detail: 'Multiple reddened spots across the face — consistent with active acne or skin inflammation.', rec: 'Gentle cleanser, avoid picking, oil-free moisturiser. See a dermatologist if painful or scarring.', conf: 'medium' });
+    score -= 18;
+  } else if (metrics.blemishZones >= 3) {
+    obs.push({ sev: 'warn', label: 'Some blemish activity', detail: 'A few reddened spots — mild acne, irritation or early spots.', rec: 'Keep the area clean, don\u2019t pick, watch if it spreads.', conf: 'low' });
+    score -= 8;
+  }
+  if (metrics.redRatio > 0.1) {
+    obs.push({ sev: 'warn', label: 'Facial redness', detail: 'Unusually high red-pixel ratio — flushing, irritation, sun exposure or inflammation.', rec: 'Note any products or foods that trigger it; see a doctor if persistent.', conf: 'low' });
+    score -= Math.min(30, metrics.redRatio * 260);
+  }
+  if (metrics.shineRatio > 0.08) {
+    obs.push({ sev: 'info', label: 'Oily shine (T-zone)', detail: 'Specular highlights on forehead/nose — oily skin or sweat.', rec: 'Blotting papers or a light moisturiser; oiliness often pairs with acne-prone skin.', conf: 'low' });
+  }
+  if (metrics.brightness < 105 && metrics.redRatio < 0.03 && metrics.faceFound) {
+    obs.push({ sev: 'warn', label: 'Possible pallor', detail: 'Skin reads unusually pale — pallor can relate to iron, vitamin D or other deficiencies, but a photo cannot measure blood levels.', rec: 'A simple blood test is the only real check — mention it at your next appointment.', conf: 'low' });
+  }
+  if (metrics.darkCircle > 0.18 && metrics.blemishZones >= 4) {
+    obs.push({ sev: 'warn', label: 'Dehydration / fatigue pattern', detail: 'Dark under-eyes + widespread blemishes together often accompany dehydration, poor sleep or high stress.', rec: 'Increase water intake, fix sleep schedule for 1–2 weeks, then rescan to compare.', conf: 'low' });
+  }
+  if (metrics.darkCircle > 0.15 && metrics.brightness > 130 && metrics.redRatio < 0.06) {
+    obs.push({ sev: 'info', label: 'Possible dehydration signs', detail: 'Under-eye darkness on an otherwise clear face is a common early dehydration marker.', rec: 'Aim for pale-yellow urine; drink before you feel thirsty.', conf: 'low' });
+  }
+  if (!obs.length) {
+    obs.push({ sev: 'info', label: 'Nothing flagged', detail: 'No obvious skin or wellness flags detected in this photo — brightness, under-eyes, redness and blemishes all look normal.', rec: 'Keep up hydration, sleep and sun protection; rescan weekly to spot trends.', conf: 'medium' });
+  }
+  return { score: Math.max(5, Math.min(98, Math.round(score))), metrics, obs, flags: obs.map(o => o.label), recs: obs.map(o => o.rec) };
+}
+
+
+async function analyzeSource(img) {
+  const m = await metricsFromImage(img);
+  return buildResult(m);
+}
+async function analyzeFace(file) {
+  const img = await createImageBitmap(file);
+  const r = await analyzeSource(img);
+  r.ts = Date.now();
+  return r;
+}
+
+/* ---------- component ---------- */
+export default function ScanPage() {
+  const S = useStore();
+  const fileRef = useRef();
+  const videoRef = useRef();
+  const streamRef = useRef();
+  const tickRef = useRef();
+  const frameRef = useRef(0);
+  const [busy, setBusy] = useState(false);
+  const [result, setResult] = useState(null);
+  const [err, setErr] = useState('');
+  const [camOn, setCamOn] = useState(false);
+  const [camDenied, setCamDenied] = useState(false);
+  const [quality, setQuality] = useState({ face: false, light: false, eyes: true });
+  const [activeTest, setActiveTest] = useState(null);
+  const [answers, setAnswers] = useState([]);
+  const [testResult, setTestResult] = useState(null);
+
+  const scans = S.scans || [];
+  const results = S.tests || [];
+  const profile = psychProfile(S);
+
+  useEffect(() => () => stopCam(), []);
+
+  /* ---- live camera quality loop ---- */
+  async function startCam() {
+    setErr('');
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+      streamRef.current = stream;
+      setCamOn(true);
+      await new Promise(r => setTimeout(r, 50)); // let the <video> mount
+      videoRef.current.srcObject = stream;
+      await videoRef.current.play();
+      await loadModels();
+      tickRef.current = setInterval(checkFrame, 450);
+    } catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'SecurityError') setCamDenied(true);
+      setErr('Camera unavailable: ' + (e.message || e));
+    }
+  }
+  function stopCam() {
+    clearInterval(tickRef.current);
+    streamRef.current?.getTracks().forEach(t => t.stop());
+    streamRef.current = null; setCamOn(false);
+    if (videoRef.current) videoRef.current.srcObject = null;
+  }
+  async function checkFrame() {
+    const v = videoRef.current;
+    if (!v || !v.videoWidth || !window.faceapi) return;
+    frameRef.current++;
+    const cv = document.createElement('canvas');
+    cv.width = 320; cv.height = Math.round(320 * v.videoHeight / v.videoWidth);
+    const cx = cv.getContext('2d', { willReadFrequently: true });
+    cx.drawImage(v, 0, 0, cv.width, cv.height);
+    const imgData = cx.getImageData(0, 0, cv.width, cv.height).data;
+    let lum = 0, n = 0;
+    for (let i = 0; i < imgData.length; i += 40) { lum += 0.2126 * imgData[i] + 0.7152 * imgData[i + 1] + 0.0722 * imgData[i + 2]; n++; }
+    const avg = lum / n;
+    let face = false, eyes = true;
+    try {
+      const det = await window.faceapi.detectSingleFace(cv, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 128, scoreThreshold: 0.35 }));
+      face = !!det;
+      if (face && frameRef.current % 3 === 0) {
+        const det2 = await window.faceapi.detectSingleFace(cv, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 224, scoreThreshold: 0.4 })).withFaceLandmarks();
+        if (det2) {
+          const data = cx.getImageData(0, 0, cv.width, cv.height).data;
+          const { x, y, width: bw, height: bh } = det2.detection.box;
+          const faceL = regionStats(data, x, y, bw, bh, cv.width).lum;
+          eyes = eyeStats(data, det2.landmarks.positions, cv.width) / Math.max(faceL, 1) > 0.45;
+        }
+      }
+    } catch (e) {}
+    setQuality({ face, light: avg > 80 && avg < 225, eyes });
+  }
+
+  /* ---- capture: 3-frame ensemble ---- */
+  async function capture() {
+    const v = videoRef.current;
+    if (!v) return;
+    setBusy(true);
+    try {
+      const metrics = [];
+      for (let i = 0; i < 3; i++) {
+        const cv = document.createElement('canvas');
+        cv.width = v.videoWidth; cv.height = v.videoHeight;
+        cv.getContext('2d').drawImage(v, 0, 0);
+        const bmp = await createImageBitmap(cv);
+        metrics.push(await metricsFromImage(bmp));
+        await new Promise(r => setTimeout(r, 350));
+      }
+      const r = { ...buildResult(avgMetrics(metrics)), ts: Date.now() };
+      const rec = { id: 's' + Math.random().toString(36).slice(2), d: today(), ts: Date.now(), ...r };
+      mutate(s => ({ scans: [rec, ...(s.scans || [])].slice(0, 100) }));
+      setResult(r); stopCam();
+    } catch (e) { setErr('Capture failed: ' + (e.message || e)); }
+    setBusy(false);
+  }
+
+  async function onFile(e) {
+    const f = e.target.files?.[0]; e.target.value = '';
+    if (!f) return;
+    setBusy(true); setErr(''); setResult(null);
+    try {
+      await loadModels();
+      const r = await analyzeFace(f);
+      const rec = { id: 's' + Math.random().toString(36).slice(2), d: today(), ts: Date.now(), ...r };
+      mutate(s => ({ scans: [rec, ...(s.scans || [])].slice(0, 100) }));
+      setResult(r);
+    } catch (ex) { setErr('Could not analyse: ' + (ex.message || ex)); }
+    setBusy(false);
+  }
+
+  /* ---- tests ---- */
+  function startTest(id) { setActiveTest(id); setAnswers([]); setTestResult(null); }
+  function finishTest(arr) {
+    const a = arr || answers;
+    const t = TEST_BY_ID[activeTest];
+    const score = t.score(a);
+    const band = t.band(score);
+    mutate(s => ({ tests: [{ id: 't' + Math.random().toString(36).slice(2), test: t.id, name: t.name, d: today(), ts: Date.now(), score, band: band.label, cls: band.cls }, ...(s.tests || [])].slice(0, 200) }));
+    setTestResult({ score, band }); setActiveTest(null);
+  }
+
+  function exportCsv() {
+    const rows = [['type', 'date', 'detail', 'value']];
+    for (const j of (S.journal || [])) rows.push(['checkin', j.d, `pain ${j.pain}/10, mood ${j.mood}, energy ${j.energy}, sleep ${j.sleep}h`, j.notes || '']);
+    for (const s of scans) rows.push(['face-scan', s.d, 'wellness score', s.score + ' | flags: ' + (s.flags || []).join('; ')]);
+    for (const t of results) rows.push(['psych-test', t.d, t.name, t.score + ' — ' + t.band]);
+    for (const m of (S.meds || [])) rows.push(['medication', '', m.name + (m.dose ? ' ' + m.dose : ''), (m.times || []).join(', ')]);
+    for (const a of (S.appts || [])) rows.push(['appointment', a.dt, a.title, '']);
+    for (const f of (S.foods || [])) rows.push(['food', f.d, f.name + ' (' + (f.meal || '') + ', ' + (f.portion || '') + 'g)', Math.round(f.kcal || 0) + ' kcal | sugar ' + Math.round(f.sugar || 0) + 'g | salt ' + Math.round(f.salt || 0) + 'g | score ' + f.score]);
+    for (const v of (S.vitals || [])) rows.push(['vital-' + v.type, v.d, v.type === 'bp' ? 'blood pressure' : v.type === 'weight' ? 'weight' : 'blood sugar', v.type === 'bp' ? v.sys + '/' + v.dia : v.val]);
+    const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
+    const b = new Blob([csv], { type: 'text/csv' });
+    const a = document.createElement('a'); a.href = URL.createObjectURL(b);
+    a.download = 'recoveryos-records-' + today() + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+  }
+
+  /* quiz view */
+  if (activeTest) {
+    const t = TEST_BY_ID[activeTest];
+    const cur = answers.length;
+    return (
+      <div className="page">
+        <Card>
+          <div className="quiz-head"><b>{t.name}</b><span className="muted">{t.about}</span></div>
+          <div className="quiz-prog"><i style={{ width: (cur / t.qs.length * 100) + '%' }} /></div>
+          {cur < t.qs.length && (
+            <>
+              <p className="quiz-q">{cur + 1}. {t.qs[cur]}</p>
+              {t.qNote === cur && <p className="err-text" style={{ marginBottom: 8 }}>If you are having thoughts of harming yourself, please contact emergency services or a crisis line now.</p>}
+              <div className="quiz-opts">
+                {t.opts.map((o, i) => (
+                  <button key={i} className={'quiz-opt' + (answers[cur] === o.s ? ' on' : '')}
+                    onClick={() => {
+                      const n = [...answers]; n[cur] = o.s; setAnswers(n);
+                      if (cur === t.qs.length - 1) finishTest(n);
+                    }}>{o.t}</button>
+                ))}
+              </div>
+              <div className="row-gap">
+                {cur > 0 && <button className="btn ghost" onClick={() => setAnswers(a => a.slice(0, -1))}>Back</button>}
+                <span className="muted" style={{ fontSize: '.8rem' }}>answer to continue automatically</span>
+              </div>
+            </>
+          )}
+        </Card>
+        <p className="legal-note">{t.name} is a screening questionnaire — a positive or high score is not a diagnosis. Only a qualified professional can diagnose.</p>
+      </div>
+    );
+  }
+
+  const ready = quality.face && quality.light && quality.eyes;
+
+  return (
+    <div className="page">
+      <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
+        <h1 className="page-title">Scan &amp; Assess</h1>
+        <p className="page-sub">Face wellness scan and psychological screeners — all on-device.</p>
+      </motion.div>
+
+      {/* psych profile */}
+      <Card title="Psychological profile" sub={`synthesised from ${profile.basedOn.tests} test results + ${profile.basedOn.checkins} check-ins`}>
+        <div className="scan-score">
+          <span className={'scan-num ' + (profile.cls === 'ok' ? 'ok' : profile.cls === 'info' ? 'warn' : profile.cls === 'warn' ? 'warn' : profile.cls === 'urgent' ? 'bad' : 'warn')}>{profile.headline}</span>
+        </div>
+        {profile.overall !== null && (
+          <div className="metric-row"><span>Overall load</span><div className="mbar"><i style={{ width: profile.overall * 100 + '%' }} /></div><b>{Math.round(profile.overall * 100)}%</b></div>
+        )}
+        {profile.domains.map(d => d.sev !== null ? (
+          <div className="metric-row" key={d.id}><span>{d.name}</span><div className="mbar"><i style={{ width: d.sev * 100 + '%', background: d.sev > 0.6 ? 'var(--red)' : d.sev > 0.4 ? 'var(--amber)' : 'var(--acc)' }} /></div><b>{Math.round(d.sev * 100)}%</b></div>
+        ) : (
+          <div className="metric-row" key={d.id}><span>{d.name}</span><div className="mbar"><i style={{ width: '0%' }} /></div><b className="muted">no data</b></div>
+        ))}
+        {profile.recs.map((r, i) => <div className="flag-item ok" key={i} style={{ marginTop: 6 }}><CheckCircle2 size={14} /> {r}</div>)}
+        {profile.verdict === 'no-data' && <p className="muted">Take a screener below or log a few daily check-ins — the profile fills in automatically.</p>}
+      </Card>
+
+      {testResult && (
+        <Card className={'sev-' + (testResult.band.cls === 'ok' ? 'info' : testResult.band.cls)}>
+          <b>{testResult.band.label}</b>
+          <p className="muted" style={{ margin: '8px 0 0' }}>{testResult.band.advice}</p>
+        </Card>
+      )}
+
+      <Card title="Face wellness scan" sub="live camera with quality checks, or upload a photo — analysed on-device, photo never stored">
+        <input ref={fileRef} type="file" accept="image/*" hidden onChange={onFile} />
+        {!camOn ? (
+          <div className="row-gap">
+            <button className="btn primary" onClick={startCam}><Video size={16} /> Live camera scan</button>
+            <button className="btn" onClick={() => fileRef.current.click()} disabled={busy}><Camera size={16} /> {busy ? 'Analysing…' : 'Upload photo instead'}</button>
+          </div>
+        ) : (
+          <>
+            <div className="cam-wrap">
+              <video ref={videoRef} playsInline muted />
+              <div className="cam-checks">
+                <span className={'cam-check ' + (quality.face ? 'ok' : '')}>{quality.face ? <CheckCircle2 size={13} /> : <Circle size={13} />} face centred</span>
+                <span className={'cam-check ' + (quality.light ? 'ok' : '')}>{quality.light ? <CheckCircle2 size={13} /> : <Circle size={13} />} lighting good</span>
+                <span className={'cam-check ' + (quality.eyes ? 'ok' : 'bad')}>{quality.eyes ? <CheckCircle2 size={13} /> : <AlertTriangle size={13} />} eyes visible{!quality.eyes ? ' (glasses?)' : ''}</span>
+              </div>
+            </div>
+            <div className="row-gap">
+              <button className="btn primary" onClick={capture} disabled={busy || !ready}>{busy ? 'Capturing…' : ready ? 'Capture scan' : 'Waiting for good conditions…'}</button>
+              <button className="btn ghost" onClick={stopCam}>Stop camera</button>
+            </div>
+          </>
+        )}
+        {err && <p className="err-text">{err}</p>}
+        {camDenied && !camOn && (
+          <div className="alert-banner" style={{ marginTop: 10 }}>
+            <p><b>Camera access is blocked.</b> Your browser won't ask again — enable it manually, then tap <b>Try camera again</b>:</p>
+            <ul style={{ margin: '6px 0 0 18px', fontSize: '.85rem' }}>
+              <li><b>Android (Chrome):</b> tap the lock/tune icon left of the address bar → Permissions → Camera → Allow.</li>
+              <li><b>iPhone (Safari):</b> Settings → Safari → Camera → Allow (or Settings → RecoveryOS if installed).</li>
+              <li><b>Windows (Chrome/Edge):</b> lock icon in the address bar → Site settings → Camera → Allow.</li>
+            </ul>
+            <div className="row-gap" style={{ marginTop: 10 }}>
+              <button className="btn sm" onClick={() => { setCamDenied(false); setErr(''); startCam(); }}>Try camera again</button>
+              <span className="muted" style={{ fontSize: '.78rem' }}>Or use “Upload photo instead” — it works without camera permission.</span>
+            </div>
+          </div>
+        )}
+        {result && (
+          <div className="scan-out">
+            <div className="scan-score">
+              <span className={'scan-num ' + (result.score >= 70 ? 'ok' : result.score >= 45 ? 'warn' : 'bad')}>{result.score}</span>
+              <span className="muted">wellness estimate / 100{result.metrics.faceFound ? '' : ' · face not found'}</span>
+            </div>
+            <p className="scan-verdict">
+              {result.score >= 70 ? 'Looking healthy — no obvious flags in this photo.'
+                : result.score >= 45 ? 'Some things worth watching — see the flags below.'
+                : 'Several things worth attention — consider the recommendations below.'}
+            </p>
+            <div className="metric-row"><span>Brightness</span><div className="mbar"><i style={{ width: Math.min(100, result.metrics.brightness / 2.2) + '%' }} /></div><b>{result.metrics.brightness}</b></div>
+            <div className="metric-row"><span>Under-eye darkness</span><div className="mbar"><i style={{ width: result.metrics.darkCircle * 100 + '%' }} /></div><b>{Math.round(result.metrics.darkCircle * 100)}%</b></div>
+            <div className="metric-row"><span>Redness / blemishes</span><div className="mbar"><i style={{ width: Math.min(100, result.metrics.redRatio * 400) + '%' }} /></div><b>{Math.round(result.metrics.redRatio * 100)}%</b></div>
+            {result.obs && result.obs.length > 0 && (
+              <div className="flags">
+                {result.obs.map((o, i) => (
+                  <div className={'flag-item ' + (o.sev === 'bad' ? 'bad' : o.sev === 'info' ? 'ok' : '')} key={i}>
+                    {o.sev === 'bad' ? <AlertTriangle size={14} /> : o.sev === 'info' ? <CheckCircle2 size={14} /> : <AlertTriangle size={14} />}
+                    <div>
+                      <b style={{ display: 'block', fontSize: '.88rem' }}>{o.label} <span className="muted" style={{ fontWeight: 400 }}>· confidence: {o.conf}</span></b>
+                      <span className="muted" style={{ fontSize: '.8rem' }}>{o.detail}</span>
+                      <span style={{ display: 'block', fontSize: '.8rem', marginTop: 3, color: 'var(--acc)' }}>→ {o.rec}</span>
+                    </div>
+                  </div>
+                ))}
+              </div>
+            )}
+          </div>
+        )}
+        <p className="legal-note" style={{ textAlign: 'left' }}>These are photographic heuristics — lighting, camera and skin tone affect them heavily. Wellness indicators, not medical measurements. Dehydration, vitamin levels and illness cannot be diagnosed from a photo.</p>
+      </Card>
+
+      <Card title="Psychological screeners" sub="validated questionnaires — results saved to your records and feed the profile above">
+        <div className="alert-list">
+          {TESTS.map(t => {
+            const last = results.find(r => r.test === t.id);
+            return (
+              <div className="alert-item" key={t.id}>
+                <Brain size={16} className="alert-ic" />
+                <div className="alert-body">
+                  <b>{t.name}</b>
+                  <small>{t.about}{last ? ` · last: ${last.d} — ${last.band}` : ''}</small>
+                </div>
+                <div className="alert-acts">
+                  <button className="btn sm" onClick={() => startTest(t.id)}>Take <ChevronRight size={14} /></button>
+                </div>
+              </div>
+            );
+          })}
+        </div>
+      </Card>
+
+      <Card title="Your records" sub={`${scans.length} scans · ${results.length} test results · ${(S.journal || []).length} check-ins`}>
+        {(scans.length + results.length) > 0 && (
+          <div className="log-line" style={{ borderBottom: 0 }}>
+            {scans.slice(0, 3).map(s => <div key={s.id} className="log-line"><small>{s.d}</small>Face scan — {s.score}/100{(s.flags || []).length ? ' · ' + s.flags.length + ' flags' : ' · looking good'}</div>)}
+            {results.slice(0, 3).map(t => <div key={t.id} className="log-line"><small>{t.d}</small>{t.name} — {t.score} · {t.band}</div>)}
+          </div>
+        )}
+        <div className="row-gap">
+          <button className="btn ghost" onClick={exportCsv}><Download size={15} /> Export records (CSV)</button>
+          <button className="btn ghost" onClick={() => mutate(s => ({ scans: [], tests: [] }))}><Trash2 size={15} /> Clear scan/test history</button>
+        </div>
+      </Card>
+    </div>
+  );
+}

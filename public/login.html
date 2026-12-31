@@ -1,0 +1,28 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Sign in — RecoveryOS</title>
+<meta name="description" content="Sign in to your RecoveryOS health dashboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="site.css">
+</head><body data-mode="login">
+<header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 512 512" class="mk"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg>RecoveryOS</a>
+<nav><a href="index.html">Home</a><a href="register.html">Register</a></nav></header>
+<main class="page">
+  <div class="authcard">
+    <h1>Welcome back</h1>
+    <p class="sub">Sign in to your recovery dashboard.</p>
+    <label>Email<input type="email" id="em" autocomplete="email" placeholder="you@example.com"></label>
+    <label>Password<input type="password" id="pw" autocomplete="current-password" placeholder="Your password"></label>
+    <button id="go" class="btn">Sign in</button>
+    <div id="msg"></div>
+    <p class="alt">New to RecoveryOS? <a href="register.html">Create an account</a></p>
+    <p class="alt"><a href="#" id="local">Continue in local-only mode</a> <small>(data stays on this device)</small></p>
+    <p class="fine">By signing in you agree to the <a href="legal.html">Terms &amp; Privacy</a>.</p>
+  </div>
+</main>
+<footer class="foot"><span>RecoveryOS — not a medical device.</span><span><a href="legal.html">Legal</a> · <a href="index.html">Home</a></span></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth.js"></script>
+</body></html>

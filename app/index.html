@@ -1,0 +1,54 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OrangeNight — Your health documents, understood</title>
+<meta name="description" content="OrangeNight reads your medical documents, finds your conditions and medicines, and builds alerts, timings and guidance automatically. Not a medical device.">
+<meta property="og:title" content="OrangeNight — Your health documents, understood">
+<meta property="og:description" content="Upload medical documents. Get alerts, timings and guidance. Free to start.">
+<meta property="og:type" content="website">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="site.css">
+</head><body>
+<header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 512 512" class="mk"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg>OrangeNight</a>
+<nav><a href="#features">Features</a><a href="#how">How it works</a><a href="#surgery">Surgery tracker</a><a href="legal.html">Legal</a><a href="login.html" class="ghost">Sign in</a><a href="register.html" class="btn small">Get started</a></nav></header>
+
+<section class="hero">
+  <div class="orb o1"></div><div class="orb o2"></div>
+  <p class="kicker">Personal health document analyst</p>
+  <h1>Your medical paperwork,<br><span>finally</span> understandable.</h1>
+  <p class="lede">Upload discharge summaries, prescriptions and lab reports. OrangeNight reads them on your device, finds your conditions and medicines, researches them, and builds alerts, timings and guidance — automatically.</p>
+  <div class="cta"><a href="register.html" class="btn">Create free account</a><a href="login.html" class="btn ghost">Sign in</a></div>
+  <p class="fine">Free to start · Private by design · Not a medical device</p>
+</section>
+
+<section class="wrap" id="features">
+  <h2 class="sec">Everything in one place</h2>
+  <div class="grid">
+    <div class="feat rv"><div class="fi">📄</div><h3>Document analysis</h3><p>PDFs, photos of paperwork and text files. Text is extracted on-device — your files never leave your phone.</p></div>
+    <div class="feat rv"><div class="fi">🧠</div><h3>It understands your conditions</h3><p>Finds conditions and medicines in your documents, then researches each one on the web for plain-language summaries.</p></div>
+    <div class="feat rv"><div class="fi">🔔</div><h3>Smart alerts</h3><p>Auto-generated watch-outs, avoid-lists, timing tips — plus custom alerts with daily reminder times.</p></div>
+    <div class="feat rv"><div class="fi">📊</div><h3>How am I feeling?</h3><p>Describe symptoms in plain words and get urgent / take-care / self-care guidance instantly.</p></div>
+    <div class="feat rv" id="surgery"><div class="fi">🏥</div><h3>Surgery recovery tracker</h3><p>Daily check-ins, wound photo scans, pulse reading, medicine log — a complete post-op companion.</p></div>
+    <div class="feat rv"><div class="fi">☁️</div><h3>Private cloud sync</h3><p>Optional Firebase sync keeps your data on your own private node. Export or erase everything anytime.</p></div>
+  </div>
+</section>
+
+<section class="wrap" id="how">
+  <h2 class="sec">How it works</h2>
+  <div class="steps">
+    <div class="step rv"><b>1 · Create account</b><p>Username, email, password. 30 seconds.</p></div>
+    <div class="step rv"><b>2 · Upload documents</b><p>Snap a photo of your prescription or upload the PDF.</p></div>
+    <div class="step rv"><b>3 · Get your dashboard</b><p>Conditions, medicines, alerts and guidance — built automatically.</p></div>
+  </div>
+</section>
+
+<section class="wrap cta-band">
+  <h2>Your health paperwork shouldn't need a medical degree to read.</h2>
+  <a href="register.html" class="btn">Get started free</a>
+  <p class="fine">OrangeNight is a document organiser and reminder tool — not a medical device, not a doctor. In an emergency call your local emergency number. <a href="legal.html">Terms &amp; Privacy</a></p>
+</section>
+
+<footer class="foot"><span>© 2026 OrangeNight</span><span><a href="legal.html">Terms</a> · <a href="legal.html">Privacy</a> · <a href="legal.html">Disclaimer</a></span></footer>
+<script>
+const io=new IntersectionObserver(es=>es.forEach(e=>{if(e.isIntersecting){e.target.classList.add('in');io.unobserve(e.target)}}),{threshold:.12});
+document.querySelectorAll('.rv').forEach(el=>io.observe(el));
+</script>
+</body></html>

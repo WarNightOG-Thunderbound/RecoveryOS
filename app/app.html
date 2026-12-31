@@ -1,0 +1,32 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>OrangeNight — Dashboard</title>
+<meta name="description" content="OrangeNight dashboard. Upload your medical documents, get alerts, timings and guidance. Not a medical device.">
+<meta name="apple-mobile-web-app-capable" content="yes"><meta name="mobile-web-app-capable" content="yes"><link rel="icon" href="icon.svg" type="image/svg+xml"><meta name="theme-color" content="#191919">
+<link rel="manifest" href="manifest.webmanifest">
+<style>
+:root{color-scheme:dark;--bg:#191919;--card:#fff;--ink:#191919;--t:#fff;--m:#b5b5b5;--g:#4fd1a5;box-sizing:border-box;padding-top:env(safe-area-inset-top,0);padding-bottom:env(safe-area-inset-bottom,0)}
+*{box-sizing:border-box}body{margin:0;background:var(--bg);color:var(--t);font:16px/1.45 system-ui,sans-serif}
+main{max-width:520px;margin:auto;padding:14px 14px 90px}h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.1rem;margin:0 0 8px}
+.c{background:var(--card);color:var(--ink);border-radius:18px;padding:16px;margin:12px 0}
+input,select,textarea{width:100%;padding:11px;margin:4px 0 10px;font:inherit;border:1px solid #ccc;border-radius:10px;background:#fff;color:var(--ink)}
+input[type=checkbox]{width:20px;height:20px;margin:0 10px 0 0;vertical-align:-4px}label{display:block;margin:8px 0}
+button{font:inherit;font-weight:700;width:100%;padding:13px;margin-top:8px;border:0;border-radius:12px;background:var(--ink);color:#fff}
+.sharp{background:#c62839}.red{background:#c62839;color:#fff}.amb{background:#ffd27a}.ok{background:#d9f5ea}
+nav{position:fixed;bottom:0;left:0;right:0;display:flex;background:#fff;padding:6px 6px calc(6px + env(safe-area-inset-bottom,0px))}
+nav button{background:none;color:#777;margin:0;padding:10px 2px}nav button.on{color:#191919;box-shadow:inset 0 3px #191919}
+.v{position:relative;height:0;padding-bottom:133%;background:#000;border-radius:14px;overflow:hidden}
+.v.w2{padding-bottom:50%}.v video,.v canvas,.v svg,.v img{position:absolute;top:0;left:0;width:100%;height:100%;object-fit:cover}.v img{opacity:.3}
+.chip{display:inline-block;padding:4px 10px;margin:2px;border-radius:99px;border:1px solid #999}.chip.on{background:var(--g);border-color:var(--g)}
+.big{font-size:3rem;font-weight:800}small{opacity:.7}a{color:inherit}.th{width:47%;margin:1%;border-radius:10px}
+details{margin:10px 0}summary{cursor:pointer;font-weight:600;padding:6px 0}
+</style>
+<link rel="stylesheet" href="ui.css">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+</head><body><div id="splash"><svg class="logo" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg><div class="bar"><i></i></div><small>OrangeNight</small></div>
+<main id="app"></main><nav id="nav"></nav><div id="toast"></div>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="on.js"></script>
+<script>if('serviceWorker' in navigator)addEventListener('load',function(){navigator.serviceWorker.register('sw.js').catch(function(){})});</script>
+</body></html>

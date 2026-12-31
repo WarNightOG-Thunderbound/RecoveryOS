@@ -1,0 +1,36 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Create account — OrangeNight</title>
+<meta name="description" content="Create your OrangeNight account.">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
+<link rel="stylesheet" href="site.css">
+</head><body data-mode="register">
+<header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 512 512" class="mk"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg>OrangeNight</a>
+<nav><a href="index.html">Home</a><a href="login.html">Sign in</a></nav></header>
+<main class="page">
+  <div class="authcard wide">
+    <h1>Create your account</h1>
+    <p class="sub">Your health documents, alerts and profile — private to you.</p>
+    <div class="row2">
+      <label>Username<input type="text" id="un" autocomplete="username" placeholder="e.g. sara_k" maxlength="20"></label>
+      <label>Full name<input type="text" id="nm" autocomplete="name" placeholder="Sara Khan"></label>
+    </div>
+    <label>Email<input type="email" id="em" autocomplete="email" placeholder="you@example.com"></label>
+    <div class="row2">
+      <label>Password<input type="password" id="pw" autocomplete="new-password" placeholder="6+ characters"></label>
+      <label>Confirm<input type="password" id="pw2" autocomplete="new-password" placeholder="Repeat password"></label>
+    </div>
+    <label class="check"><input type="checkbox" id="tos"> I agree to the <a href="legal.html">Terms of Use &amp; Privacy Policy</a></label>
+    <button id="go" class="btn">Create account</button>
+    <div id="msg"></div>
+    <p class="alt">Already have an account? <a href="login.html">Sign in</a></p>
+    <p class="alt"><a href="#" id="local">Continue in local-only mode</a> <small>(no account, data stays on this device)</small></p>
+    <p class="fine">Your documents are processed on your device. Only extracted text syncs to your private cloud space.</p>
+  </div>
+</main>
+<footer class="foot"><span>OrangeNight — not a medical device.</span><span><a href="legal.html">Legal</a> · <a href="index.html">Home</a></span></footer>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="firebase-config.js"></script>
+<script src="auth.js"></script>
+</body></html>

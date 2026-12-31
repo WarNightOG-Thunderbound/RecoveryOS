@@ -1,0 +1,13 @@
+{
+  "name": "recoveryos-push-worker",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "deploy": "wrangler deploy" },
+  "dependencies": {
+    "@block65/webcrypto-web-push": "2.0.0",
+    "jose": "^5.9.6"
+  },
+  "devDependencies": {
+    "wrangler": "3.114.17"
+  }
+}
