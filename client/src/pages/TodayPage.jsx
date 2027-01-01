@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { motion } from 'framer-motion';
 import { ClipboardCheck, Pill, CalendarClock, Plus, Trash2, Check, Flame, Gauge, Droplets } from 'lucide-react';
 import { useStore, mutate, today } from '../store';
+import { allFindings } from '../analyze';
+import { MEDS } from '../knowledge';
 import { Card, Pill as Tag } from '../components/ui';
 
 const dkey = () => today();
@@ -71,6 +73,20 @@ export default function TodayPage() {
     mutate(s => ({ meds: [...(s.meds || []), { id: 'm' + Math.random().toString(36).slice(2), name: mName.trim(), dose: mDose.trim(), times, taken: {} }] }));
     setMName(''); setMDose(''); setMTimes('');
   };
+  // one-tap import: medicines detected in uploaded documents → daily schedule
+  const detectedMeds = allFindings(S.docs || []).meds.filter(d => !meds.some(m => m.name.toLowerCase() === d.n.toLowerCase()));
+  const defaultTimes = name => {
+    const k = MEDS.find(([re]) => re.test(name));
+    const t = k ? k[1].timing || '' : '';
+    if (/evening|night/i.test(t)) return ['20:00'];
+    if (/weekly|as needed|as prescribed/i.test(t)) return [];
+    return ['08:00'];
+  };
+  const importMeds = () => {
+    mutate(s => ({ meds: [...(s.meds || []), ...detectedMeds.map(d => ({
+      id: 'm' + Math.random().toString(36).slice(2), name: d.n, dose: '', times: defaultTimes(d.n), taken: {},
+    }))] }));
+  };
   const addAppt = () => {
     if (!aTitle.trim() || !aDt) return;
     mutate(s => ({ appts: [...(s.appts || []), { id: 'p' + Math.random().toString(36).slice(2), title: aTitle.trim(), dt: aDt, notes: '' }] }));
@@ -111,6 +127,14 @@ export default function TodayPage() {
       </motion.div>
 
       <Card title="Daily check-in" sub={entry ? 'logged today — edit anytime' : '60 seconds, every day'}>
+        {(() => {
+          const yest = journal.find(j => j.d === new Date(Date.now() - 864e5).toLocaleDateString('en-CA'));
+          return yest ? (
+            <button className="btn sm ghost" style={{ marginBottom: 12 }} onClick={() => { setPain(yest.pain ?? 3); setMood(yest.mood ?? 2); setEnergy(yest.energy ?? 2); setSleep(yest.sleep ?? 7); setSymptoms(yest.symptoms || []); }}>
+              Copy yesterday's check-in
+            </button>
+          ) : null;
+        })()}
         <div className="jr-grid">
           <label className="jr-field">Pain (0–10)
             <input type="range" min="0" max="10" value={pain} onChange={e => setPain(+e.target.value)} />
@@ -228,6 +252,13 @@ export default function TodayPage() {
 
       <Card title="Medications" sub={totalDoses ? `${takenCount}/${totalDoses} doses taken today` + (adherence != null ? ` · week adherence ${adherence}%` : '') : 'add your prescriptions — reminders sync to push alerts'}>
         {meds.length === 0 && <p className="muted">No medications yet. Add them manually or upload a prescription in Documents.</p>}
+        {detectedMeds.length > 0 && (
+          <div className="sev-info box-sm" style={{ marginBottom: 12 }}>
+            <b>{detectedMeds.length} medicine{detectedMeds.length > 1 ? 's' : ''} found in your documents:</b>{' '}
+            {detectedMeds.map(d => d.n).join(', ')}
+            <div style={{ marginTop: 8 }}><button className="btn sm primary" onClick={importMeds}><Plus size={14} /> Add all to my schedule</button></div>
+          </div>
+        )}
         <div className="alert-list">
           {meds.map(m => (
             <div className="alert-item" key={m.id}>

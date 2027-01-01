@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useState } from 'react';
-import { ShieldCheck, ExternalLink, ChevronDown, Search, AlertTriangle, CheckCircle2, HelpCircle } from 'lucide-react';
+import { ShieldCheck, ExternalLink, ChevronDown, Search, AlertTriangle, CheckCircle2, HelpCircle, PlayCircle } from 'lucide-react';
 import { useStore } from '../store';
 import { allFindings } from '../analyze';
 import { CONDS } from '../knowledge';
@@ -101,6 +101,7 @@ export default function LearnPage() {
   const [openWiki, setOpenWiki] = useState(null);
   const [claim, setClaim] = useState('');
   const [checked, setChecked] = useState(null);
+  const [vids, setVids] = useState({}); // query -> true when iframe loaded
 
   const found = allFindings(S.docs || []);
   const conds = [...found.conds, ...(S.conds || []).filter(n => !found.conds.some(c => c.n.toLowerCase() === n.toLowerCase())).map(n => ({ n }))];
@@ -197,6 +198,29 @@ export default function LearnPage() {
           )}
         </Card>
       )}
+
+      {/* video explainers — YouTube embeds, click to load */}
+      <Card title="Video explainers" sub="tap a video to load it — matched to your conditions">
+        <div className="vid-grid">
+          {[...condNames.slice(0, 3), 'everyday health tips'].map(q => (
+            <div key={q} className="vid-card">
+              <div className="vid-frame">
+                {vids[q] ? (
+                  <iframe src={'https://www.youtube-nocookie.com/embed?listType=search&list=' + encodeURIComponent(q + ' explained') + '&rel=0'} title={q} allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture" allowFullScreen loading="lazy" />
+                ) : (
+                  <button className="vid-facade" onClick={() => setVids(v => ({ ...v, [q]: true }))}>
+                    <PlayCircle size={34} />
+                    <b>{q}</b>
+                    <span className="muted" style={{ fontSize: '.74rem' }}>Tap to load video</span>
+                  </button>
+                )}
+              </div>
+              <a className="vid-open" href={'https://www.youtube.com/results?search_query=' + encodeURIComponent(q + ' health explained')} target="_blank" rel="noreferrer">More on YouTube ↗</a>
+            </div>
+          ))}
+        </div>
+        <p className="muted" style={{ fontSize: '.76rem', marginTop: 10 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> Videos come from YouTube search — check the channel's credibility before following medical advice in any video.</p>
+      </Card>
 
       {/* news feed */}
       <Card title="Health news for you" sub={condNames.length ? 'matched to: ' + condNames.join(', ') : 'general health — add conditions in Menu for a personalised feed'}>
