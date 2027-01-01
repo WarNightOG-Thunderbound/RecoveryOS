@@ -6,6 +6,7 @@ import { Card, Pill as Tag } from '../components/ui';
 import { allFindings } from '../analyze';
 import { DIET_ADVICE } from '../knowledge';
 import { askAI, askAIVision } from '../ai';
+import { detectPlate } from '../localfood';
 
 const loadJS = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const enc = encodeURIComponent;
@@ -98,6 +99,8 @@ export default function FuelPage() {
   const [product, setProduct] = useState(null);
   const [rating, setRating] = useState(null);
   const [scanning, setScanning] = useState(false);
+  const [localScan, setLocalScan] = useState(false); // on-device model running/loading
+  const localRef = useRef();
   const [err, setErr] = useState('');
   const [query, setQuery] = useState('');
   const [results, setResults] = useState([]);
@@ -149,6 +152,35 @@ export default function FuelPage() {
       setErr('Photo scan failed: ' + (err.message || err));
     }
     setPhotoBusy(false);
+  }
+
+  // on-device COCO-SSD scan — zero API cost, works offline after first load
+  async function scanLocalPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setLocalScan(true); setErr(''); setProduct(null); setRating(null); setAiNotes(''); setAteMsg('');
+    try {
+      const bmp = await createImageBitmap(file);
+      const det = await detectPlate(bmp);
+      bmp.close && bmp.close();
+      if (!det) {
+        setErr('No recognizable food items found — try "Snap food photo" (cloud AI) or the search box.');
+      } else {
+        const p = {
+          name: det.name, code: null, ai: true, local: true, nutri: null,
+          kcal: det.kcal, sugar: det.sugar, salt: det.salt, fat: det.fat,
+          satfat: det.satfat, protein: det.protein, fiber: det.fiber,
+          items: det.items, confidence: det.confidence,
+        };
+        setProduct(p); setRating(rateFood(p, conds)); setPortion(det.portion_g);
+        setAiNotes('Detected on-device (free, private): ' + det.items.map(i => i.name + ' ' + Math.round(i.score * 100) + '%').join(', ') +
+          ' — portion & macros are estimates from a local table, not lab data.');
+      }
+    } catch (err2) {
+      setErr('Local scan failed (' + (err2.message || err2) + ') — try "Snap food photo" instead.');
+    }
+    setLocalScan(false);
   }
 
   useEffect(() => () => { try { html5Ref.current && html5Ref.current.stop(); } catch (e) {} }, []);
@@ -222,11 +254,13 @@ export default function FuelPage() {
       {/* scanner */}
       <Card title="Food scanner" sub="photograph your plate — AI estimates nutrition, rated for YOUR conditions">
         <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={scanFoodPhoto} />
+        <input ref={localRef} type="file" accept="image/*" capture="environment" hidden onChange={scanLocalPhoto} />
         {!scanning && (
           <>
             <div className="row-gap">
-              <button className="btn primary" onClick={() => photoRef.current.click()} disabled={photoBusy}><Camera size={16} /> {photoBusy ? 'Analysing photo…' : 'Snap food photo'}</button>
-              <button className="btn" onClick={startScan}><ScanBarcode size={16} /> Scan barcode</button>
+              <button className="btn primary" onClick={() => photoRef.current.click()} disabled={photoBusy || localScan}><Camera size={16} /> {photoBusy ? 'Analysing photo…' : localScan ? 'Loading on-device AI…' : 'Snap food photo'}</button>
+              <button className="btn" onClick={() => localRef.current.click()} disabled={photoBusy || localScan} title="Free on-device object detection — no API, private"><ScanBarcode size={16} /> Offline AI scan</button>
+              <button className="btn" onClick={startScan}><ScanBarcode size={16} /> Barcode</button>
             </div>
             <div className="row2" style={{ marginTop: 10 }}>
               <input className="inp" placeholder="or search: chocolate, oats…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />

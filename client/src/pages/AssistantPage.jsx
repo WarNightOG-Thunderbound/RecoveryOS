@@ -179,7 +179,7 @@ export default function AssistantPage({ go }) {
     const avgPain = recent.length ? (recent.reduce((a, x) => a + (x.pain || 0), 0) / recent.length).toFixed(1) : null;
     const pp = psychProfile(S);
     const latestTests = [...new Map((S.tests || []).map(t => [t.test, t])).values()].slice(0, 6)
-      .map(t => t.name + ': ' + (t.band || t.score ?? '')).join('; ') || 'none';
+      .map(t => t.name + ': ' + (t.band || t.score || '')).join('; ') || 'none';
     const vit = ['bp', 'weight', 'sugar'].map(t => {
       const v = (S.vitals || []).find(x => x.type === t);
       return v ? t + '=' + (v.type === 'bp' ? v.sys + '/' + v.dia : v.val) : null;
