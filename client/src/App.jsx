@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, X, LayoutGrid } from 'lucide-react';
+import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, Newspaper, X, LayoutGrid } from 'lucide-react';
 import { useStore, setState, mutate, push, cloudUser, localMode, today } from './store';
 import { auth, FB_ENABLED } from './firebase';
 import { signOut } from 'firebase/auth';
@@ -16,6 +16,7 @@ import SurgeryPage from './pages/SurgeryPage';
 import MenuPage from './pages/MenuPage';
 import FuelPage from './pages/FuelPage';
 import GuidePage from './pages/GuidePage';
+import LearnPage from './pages/LearnPage';
 
 const TABS = [
   { id: 'home', label: 'Home', icon: Home },
@@ -23,6 +24,7 @@ const TABS = [
   { id: 'fuel', label: 'Fuel', icon: Salad },
   { id: 'docs', label: 'Documents', icon: FolderOpen },
   { id: 'insights', label: 'Insights', icon: LineChart },
+  { id: 'learn', label: 'Learn', icon: Newspaper },
   { id: 'scan', label: 'Scan', icon: ScanFace },
   { id: 'surgery', label: 'Surgery', icon: Activity },
   { id: 'menu', label: 'Menu', icon: MenuIcon },
@@ -31,7 +33,7 @@ const TABS = [
 
 const GROUPS = [
   { label: 'Everyday', tabs: ['home', 'today', 'fuel'] },
-  { label: 'Check', tabs: ['scan', 'insights'] },
+  { label: 'Check', tabs: ['scan', 'insights', 'learn'] },
   { label: 'Records', tabs: ['docs', 'surgery'] },
   { label: 'Account', tabs: ['menu', 'guide'] },
 ];
@@ -56,6 +58,7 @@ export default function App() {
     today: <TodayPage />,
     docs: <DocsPage />,
     insights: <InsightsPage />,
+    learn: <LearnPage />,
     scan: <ScanPage />,
     fuel: <FuelPage />,
     surgery: <SurgeryPage />,

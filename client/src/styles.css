@@ -66,6 +66,8 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
 .card{background:var(--s1);border:1px solid var(--line);border-radius:var(--r);padding:20px}
 .card-title{margin:0 0 14px;font:600 1rem "Space Grotesk";display:flex;align-items:baseline;gap:10px;letter-spacing:-.01em}
 .card-sub{color:var(--mut);font-size:.78rem;font-weight:500;font-family:"Inter"}
+.news-item{display:flex;gap:10px;align-items:flex-start;padding:12px 14px;border:1px solid var(--line);border-radius:10px;background:var(--s2);color:var(--tx);transition:border-color .15s}
+.news-item:hover{border-color:var(--line2);text-decoration:none}
 .sev-urgent{border-color:rgba(240,128,127,.5);background:rgba(240,128,127,.06)}
 .sev-warn{border-color:rgba(255,180,84,.4);background:rgba(255,180,84,.05)}
 .sev-info{border-color:rgba(143,168,240,.4);background:rgba(143,168,240,.05)}
