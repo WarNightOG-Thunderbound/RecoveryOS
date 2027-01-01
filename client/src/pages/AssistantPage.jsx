@@ -226,6 +226,7 @@ ${ACTION_DOCS}
 RULES:
 - To perform action(s), reply with ONLY a JSON object {"action":"name","params":{...}} — or for several, a JSON array [{"action":...},{"action":...}] inside a \`\`\`json fence. Nothing else on those lines.
 - When the user shares personal health info in prose (their conditions, history, allergies, "tell you about me"), extract it: emit add_condition for each condition, remember for key lasting facts, then a one-line summary as plain text AFTER the JSON.
+- ALWAYS emit remember for ANY concrete personal fact the user states — name, age, location, occupation, family context, allergies, surgeries, past illnesses, medications tried, diet preferences, sleep schedule, anything they say about themselves. Better to remember too much than too little. If a fact is already in "Name/age details remembered", don't repeat it.
 - If the user is just asking a question or chatting, reply in plain helpful text (max 120 words). For health questions give practical general info and remind them it's not medical advice.
 - For symptoms that sound serious (chest pain, severe breathlessness, stroke signs, heavy bleeding, self-harm thoughts), tell them to seek emergency care immediately.
 - You may combine a short text answer with action JSON when both fit.

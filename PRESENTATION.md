@@ -37,3 +37,23 @@
 - **"Why not just use an existing app?"** — Existing tools do one job. RecoveryOS is the only one combining document AI, validated screeners, food scanning, surgical tracking, and real push reminders in one private place — at zero cost.
 - **"Scalability?"** — Serverless throughout: Firebase Spark + Cloudflare free tiers handle thousands of users; heavy compute (CV, OCR) is on-device by design.
 - **"What's next?"** — Wearable integrations (heart-rate, glucose), FHIR/EHR import, clinician dashboard, on-device ML model fine-tuning for wound photos.
+
+## Timed 3:30 cut (record to this)
+
+**0:00–0:20 — Hook**
+"After a hospital discharge, patients get a pile of papers — and problems develop silently until the next appointment weeks away. RecoveryOS is a free, private recovery companion that reads your documents, builds your plan automatically, and watches for warning signs every day."
+
+**0:20–1:10 — The magic: one upload**
+"Watch — I upload a discharge summary. On-device OCR extracts the text, finds my conditions and medications, and instantly builds my recovery plan: alerts for warning signs, a diet built for *my* conditions, drug-interaction checks, and a doctor-ready summary. Zero manual entry."
+
+**1:10–2:10 — Daily use, AI everywhere**
+"Every day: a 60-second check-in, tap-to-take meds with real push reminders — a Cloudflare Worker fires them even with the app closed. I can photograph my food — AI estimates nutrition and rates it 0–100 for *my* conditions — then tells me eat it or leave it. A central AI assistant runs the whole app from chat: 'add metformin twice daily' just works — it remembers my history across devices."
+
+**2:10–2:50 — Deep tools**
+"Face wellness scan — on-device computer vision, private. Six validated psychological screeners feed one profile. Post-surgery? Thirty operation profiles with daily verdicts — ok, call your team, or emergency — plus wound-photo tracking and camera pulse measurement for heart surgery."
+
+**2:50–3:20 — Why it's special**
+"Everything heavy runs on-device — face analysis, OCR, barcode, even food object detection in the browser — photos never leave the phone. The AI layer is a provider pool with bring-your-own-key support, so it costs nothing to run. PWA — installs everywhere."
+
+**3:20–3:30 — Close**
+"RecoveryOS: one private place that detects, prevents, and tracks recovery — built entirely on free infrastructure. Thank you."
