@@ -4,6 +4,7 @@ import { useStore, mutate, today } from '../store';
 import { allFindings, extractText, analyzeText, rebuildAutoAlerts } from '../analyze';
 import { askAI, aiCheckClaim } from '../ai';
 import { MEDS } from '../knowledge';
+import { psychProfile } from '../psych';
 import { Card } from '../components/ui';
 
 const dkey = () => today();
@@ -174,15 +175,34 @@ export default function AssistantPage({ go }) {
     const meds = (S.meds || []).map(m => m.name + (m.dose ? ' ' + m.dose : '') + ' @ ' + (m.times || []).join('/')).join('; ') || 'none';
     const appts = (S.appts || []).filter(a => a.dt >= td).slice(0, 3).map(a => a.title + ' ' + a.dt).join('; ') || 'none';
     const j = (S.journal || []).find(x => x.d === td);
+    const recent = (S.journal || []).slice(0, 7);
+    const avgPain = recent.length ? (recent.reduce((a, x) => a + (x.pain || 0), 0) / recent.length).toFixed(1) : null;
+    const pp = psychProfile(S);
+    const latestTests = [...new Map((S.tests || []).map(t => [t.test, t])).values()].slice(0, 6)
+      .map(t => t.name + ': ' + (t.band || t.score ?? '')).join('; ') || 'none';
+    const vit = ['bp', 'weight', 'sugar'].map(t => {
+      const v = (S.vitals || []).find(x => x.type === t);
+      return v ? t + '=' + (v.type === 'bp' ? v.sys + '/' + v.dia : v.val) : null;
+    }).filter(Boolean).join(', ') || 'none';
+    const lastScan = (S.scans || [])[0];
+    const surg = S.surg;
     return [
       'USER PROFILE:',
+      '- Name/age details remembered: ' + (S.aiMemory || 'nothing yet'),
       '- Conditions: ' + (conds.join(', ') || 'none recorded'),
       '- Medications: ' + meds,
       '- Upcoming appointments: ' + appts,
-      '- Today check-in: ' + (j ? 'logged (pain ' + j.pain + ', mood ' + j.mood + ')' : 'not yet'),
+      '- Today check-in: ' + (j ? 'logged (pain ' + j.pain + ', mood ' + j.mood + ', symptoms: ' + ((j.symptoms || []).join(', ') || 'none') + ')' : 'not yet'),
+      '- Last 7 check-ins: avg pain ' + (avgPain || 'n/a') + '/10',
+      '- Psychological profile: ' + pp.headline + ' (' + Math.round((pp.overall ?? 0) * 100) + '% load)' + (pp.topDomains.length ? ' — worst: ' + pp.topDomains.map(d => d.name).join(', ') : ''),
+      '- Latest screener results: ' + latestTests,
+      '- Latest face scan: ' + (lastScan ? (lastScan.score ?? 'n/a') + '/100' : 'none'),
+      '- Latest vitals: ' + vit,
       '- Water today: ' + (S.water && S.water.d === td ? S.water.n : 0) + ' glasses',
+      '- Food logs: ' + (S.foods || []).length + ' entries',
+      '- Surgery tracker: ' + (surg && surg.op ? surg.op : 'not set up'),
+      '- Active alerts: ' + (S.alerts || []).filter(a => a.on !== false).length,
       '- Documents uploaded: ' + (S.docs || []).length,
-      '- What you remember about the user: ' + (S.aiMemory || 'nothing yet'),
     ].join('\n');
   }
 
@@ -209,6 +229,7 @@ RULES:
 - If the user is just asking a question or chatting, reply in plain helpful text (max 120 words). For health questions give practical general info and remind them it's not medical advice.
 - For symptoms that sound serious (chest pain, severe breathlessness, stroke signs, heavy bleeding, self-harm thoughts), tell them to seek emergency care immediately.
 - You may combine a short text answer with action JSON when both fit.
+- USE the full profile above: if psychological scores are elevated, proactively mention support options; if vitals/check-ins show trends, reference them; if a screener is missing for a known condition, suggest it.
 - Today's date is ${new Date().toISOString().slice(0, 10)}.`;
 
     const aiMsgs = history.slice(-8).map(m => ({ role: m.role === 'ai' ? 'assistant' : m.role, content: m.content }));

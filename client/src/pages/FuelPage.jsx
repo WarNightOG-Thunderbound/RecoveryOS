@@ -1,11 +1,11 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ScanBarcode, Search, Flame, Plus, Trash2, Salad, UtensilsCrossed, Info, X } from 'lucide-react';
+import { ScanBarcode, Search, Flame, Plus, Trash2, Salad, UtensilsCrossed, Info, X, Camera } from 'lucide-react';
 import { useStore, mutate, today } from '../store';
 import { Card, Pill as Tag } from '../components/ui';
 import { allFindings } from '../analyze';
 import { DIET_ADVICE } from '../knowledge';
-import { askAI } from '../ai';
+import { askAI, askAIVision } from '../ai';
 
 const loadJS = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const enc = encodeURIComponent;
@@ -103,7 +103,53 @@ export default function FuelPage() {
   const [results, setResults] = useState([]);
   const [portion, setPortion] = useState(100);
   const [meal, setMeal] = useState('snack');
-  const html5Ref = useRef(); const busyRef = useRef(false);
+  const [photoBusy, setPhotoBusy] = useState(false);
+  const [aiNotes, setAiNotes] = useState('');
+  const [ateMsg, setAteMsg] = useState('');
+  const html5Ref = useRef(); const busyRef = useRef(false); const photoRef = useRef();
+
+  // compress any image to a small JPEG data URL for the vision model
+  function toDataUrl(file, maxW = 768) {
+    return new Promise((res, rej) => {
+      const img = new Image();
+      img.onload = () => {
+        const k = Math.min(1, maxW / img.width);
+        const c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        res(c.toDataURL('image/jpeg', 0.82));
+      };
+      img.onerror = rej;
+      img.src = URL.createObjectURL(file);
+    });
+  }
+
+  async function scanFoodPhoto(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file) return;
+    setPhotoBusy(true); setErr(''); setProduct(null); setRating(null); setAiNotes(''); setAteMsg('');
+    try {
+      const dataUrl = await toDataUrl(file);
+      const sys = 'You are a food nutrition estimator. Look at the photo and estimate the food shown. Reply with ONLY a JSON object, no markdown, no commentary.';
+      const prompt = 'Identify the food in this photo and estimate nutrition for the visible portion. Reply with ONLY this JSON:\n{"name":"<food name>","portion_g":<estimated grams of the visible food>,"kcal":<total kcal for that portion>,"protein_g":<g>,"carbs_g":<g>,"fat_g":<g>,"satfat_g":<g>,"sugar_g":<g>,"salt_g":<g>,"fiber_g":<g>,"confidence":"low|medium|high","notes":"<one sentence on what you see>"}\nBase estimates on typical servings; if multiple foods, name the main one and include the plate total.';
+      const out = await askAIVision(prompt, dataUrl, { system: sys, maxTokens: 500 });
+      if (!out) throw new Error('AI vision unavailable — try the barcode scanner or search instead');
+      const j = JSON.parse(out.slice(out.indexOf('{'), out.lastIndexOf('}') + 1));
+      const pg = Math.max(20, +j.portion_g || 150);
+      const per100 = v => f1((+v || 0) * 100 / pg);
+      const p = {
+        name: j.name || 'Photo scan', code: null, ai: true, nutri: null,
+        kcal: per100(j.kcal), sugar: per100(j.sugar_g), salt: per100(j.salt_g), fat: per100(j.fat_g),
+        satfat: per100(j.satfat_g ?? (+j.fat_g || 0) * 0.35), protein: per100(j.protein_g), fiber: per100(j.fiber_g),
+      };
+      setProduct(p); setRating(rateFood(p, conds)); setPortion(Math.round(pg));
+      setAiNotes((j.notes ? j.notes + ' ' : '') + '(AI estimate' + (j.confidence ? ', ' + j.confidence + ' confidence' : '') + ' — verify if it matters)');
+    } catch (err) {
+      setErr('Photo scan failed: ' + (err.message || err));
+    }
+    setPhotoBusy(false);
+  }
 
   useEffect(() => () => { try { html5Ref.current && html5Ref.current.stop(); } catch (e) {} }, []);
 
@@ -174,11 +220,13 @@ export default function FuelPage() {
       </motion.div>
 
       {/* scanner */}
-      <Card title="Food scanner" sub="scan a barcode or search — real nutrition data, rated for YOUR conditions">
+      <Card title="Food scanner" sub="photograph your plate — AI estimates nutrition, rated for YOUR conditions">
+        <input ref={photoRef} type="file" accept="image/*" capture="environment" hidden onChange={scanFoodPhoto} />
         {!scanning && (
           <>
             <div className="row-gap">
-              <button className="btn primary" onClick={startScan}><ScanBarcode size={16} /> Scan barcode</button>
+              <button className="btn primary" onClick={() => photoRef.current.click()} disabled={photoBusy}><Camera size={16} /> {photoBusy ? 'Analysing photo…' : 'Snap food photo'}</button>
+              <button className="btn" onClick={startScan}><ScanBarcode size={16} /> Scan barcode</button>
             </div>
             <div className="row2" style={{ marginTop: 10 }}>
               <input className="inp" placeholder="or search: chocolate, oats…" value={query} onChange={e => setQuery(e.target.value)} onKeyDown={e => e.key === 'Enter' && search()} />
@@ -191,6 +239,8 @@ export default function FuelPage() {
         </div>
         {scanning && <button className="btn ghost" onClick={stopScan}><X size={15} /> Stop camera</button>}
         {err && <p className="err-text">{err}</p>}
+        {aiNotes && <p className="muted" style={{ fontSize: '.78rem', marginTop: 8 }}><Info size={11} style={{ verticalAlign: -1 }} /> {aiNotes}</p>}
+        {ateMsg && <div className="sev-info box-sm" style={{ marginTop: 8 }}>{ateMsg}</div>}
 
         {results.length > 0 && (
           <div className="alert-list" style={{ marginTop: 12 }}>
@@ -231,8 +281,15 @@ export default function FuelPage() {
               <select className="inp" value={meal} onChange={e => setMeal(e.target.value)} style={{ maxWidth: 130 }}>
                 <option value="breakfast">Breakfast</option><option value="lunch">Lunch</option><option value="dinner">Dinner</option><option value="snack">Snack</option>
               </select>
-              <button className="btn primary" onClick={logFood}><Plus size={15} /> Log {portion}g</button>
-              <button className="btn ghost" onClick={() => { setProduct(null); setRating(null); }}>Clear</button>
+              {product.ai ? (
+                <>
+                  <button className="btn primary" onClick={() => { logFood(); setAteMsg('Logged to your food table.'); }}><Plus size={15} /> I ate this</button>
+                  <button className="btn ghost" onClick={() => { setProduct(null); setRating(null); setAiNotes(''); setAteMsg('Noted — left off the log.'); }}>Leave it</button>
+                </>
+              ) : (
+                <button className="btn primary" onClick={logFood}><Plus size={15} /> Log {portion}g</button>
+              )}
+              <button className="btn ghost" onClick={() => { setProduct(null); setRating(null); setAiNotes(''); }}>Clear</button>
             </div>
           </motion.div>
         )}

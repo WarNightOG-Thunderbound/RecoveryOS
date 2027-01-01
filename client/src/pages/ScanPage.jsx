@@ -5,6 +5,7 @@ import { useStore, mutate, today } from '../store';
 import { Card } from '../components/ui';
 import { TESTS, TEST_BY_ID } from '../tests';
 import { psychProfile } from '../psych';
+import { askAI } from '../ai';
 
 /* ---------- face analysis (on-device, face-api.js landmarks) ---------- */
 let modelsReady = null;
@@ -92,6 +93,21 @@ async function metricsFromImage(img) {
   const tzone = regionStats(data, x + bw * 0.32, y + bh * 0.02, bw * 0.36, bh * 0.3, W); // forehead/nose band
   const shineRatio = tzone.bright;
 
+  // lips: mouth landmark region (68-pt model, outer lip contour ≈ 48–59)
+  let lipRed = null;
+  if (pts && pts.length >= 68) {
+    const mouth = pts.slice(48, 60);
+    const mx = mouth.reduce((a, p) => a + p.x, 0) / mouth.length;
+    const my = mouth.reduce((a, p) => a + p.y, 0) / mouth.length;
+    const mw = (Math.max(...mouth.map(p => p.x)) - Math.min(...mouth.map(p => p.x))) * 1.6;
+    const mh = (Math.max(...mouth.map(p => p.y)) - Math.min(...mouth.map(p => p.y))) * 1.6;
+    lipRed = +regionStats(data, mx - mw / 2, my - mh / 2, mw, mh, W).red.toFixed(3);
+  }
+  // head angle / symmetry: left vs right cheek luminance balance
+  const cheekL2 = regionStats(data, x + bw * 0.1, y + bh * 0.55, bw * 0.16, bh * 0.15, W).lum;
+  const cheekR2 = regionStats(data, x + bw * 0.74, y + bh * 0.55, bw * 0.16, bh * 0.15, W).lum;
+  const symmetry = +((Math.abs(cheekL2 - cheekR2) / Math.max((cheekL2 + cheekR2) / 2, 1))).toFixed(3);
+
   return {
     brightness: Math.round(face.lum),
     darkCircle: +Math.max(0, Math.min(1, (cheekL - under) / Math.max(cheekL, 1))).toFixed(3),
@@ -99,6 +115,8 @@ async function metricsFromImage(img) {
     eyeDark: pts ? +(eyeLum / Math.max(face.lum, 1)).toFixed(3) : 1,
     blemishZones,
     shineRatio: +shineRatio.toFixed(4),
+    lipRed,
+    symmetry,
     faceFound: !!det,
   };
 }
@@ -107,7 +125,9 @@ function avgMetrics(list) {
   const k = Object.keys(list[0]);
   const out = {};
   for (const key of k) {
-    const avg = list.reduce((a, m) => a + (m[key] || 0), 0) / list.length;
+    const vals = list.map(m => m[key]).filter(v => v != null);
+    if (!vals.length) { out[key] = key === 'faceFound' ? false : null; continue; }
+    const avg = vals.reduce((a, v) => a + v, 0) / vals.length;
     out[key] = key === 'faceFound' ? list.some(m => m.faceFound)
       : key === 'blemishZones' ? Math.round(avg)
       : +avg.toFixed(3);
@@ -281,7 +301,7 @@ export default function ScanPage() {
       const r = { ...buildResult(avgMetrics(metrics)), ts: Date.now() };
       const rec = { id: 's' + Math.random().toString(36).slice(2), d: today(), ts: Date.now(), ...r };
       mutate(s => ({ scans: [rec, ...(s.scans || [])].slice(0, 100) }));
-      setResult(r); stopCam();
+      setResult(r); attachAiReport(r); stopCam();
     } catch (e) { setErr('Capture failed: ' + (e.message || e)); }
     setBusy(false);
   }
@@ -295,9 +315,24 @@ export default function ScanPage() {
       const r = await analyzeFace(f);
       const rec = { id: 's' + Math.random().toString(36).slice(2), d: today(), ts: Date.now(), ...r };
       mutate(s => ({ scans: [rec, ...(s.scans || [])].slice(0, 100) }));
-      setResult(r);
+      setResult(r); attachAiReport(r);
     } catch (ex) { setErr('Could not analyse: ' + (ex.message || ex)); }
     setBusy(false);
+  }
+
+  // AI narrative report on top of the heuristic metrics
+  async function attachAiReport(r) {
+    setResult(x => x && x.ts === r.ts ? { ...x, aiBusy: true } : x);
+    try {
+      const payload = JSON.stringify({ score: r.score, metrics: r.metrics, observations: (r.obs || []).map(o => ({ label: o.label, detail: o.detail, confidence: o.conf })) }).slice(0, 2500);
+      const ai = await askAI(
+        'These are measurements from a facial wellness photo analysis (heuristic image metrics — lighting and skin tone affect them): ' + payload + '. Write a short facial report (max 150 words): describe what is visible in plain terms — skin clarity/blemish activity, under-eye area, redness, lip condition (lipRed: higher = pinker/healthier, very low may mean dryness or pallor), eye visibility, head angle/frontalness (symmetry: higher = head turned), and overall brightness/freshness impression — what each likely relates to (sleep, hydration, skincare, allergies, stress), and one practical suggestion per real concern. If a metric is null it could not be measured — do not guess it. End by noting these are wellness indicators, not medical measurements.',
+        { system: 'You are a careful wellness reporter interpreting heuristic facial metrics. Plain language only, no diagnosis, never invent details not supported by the metrics.', maxTokens: 350 }
+      );
+      setResult(x => x && x.ts === r.ts ? { ...x, aiReport: ai || 'AI report unavailable right now.', aiBusy: false } : x);
+    } catch (e) {
+      setResult(x => x && x.ts === r.ts ? { ...x, aiBusy: false } : x);
+    }
   }
 
   /* ---- tests ---- */
@@ -457,6 +492,13 @@ export default function ScanPage() {
                     </div>
                   </div>
                 ))}
+              </div>
+            )}
+            {result.aiBusy && <p className="muted" style={{ fontSize: '.82rem', marginTop: 10 }}>AI is writing your facial report…</p>}
+            {result.aiReport && (
+              <div className="sev-info box-sm" style={{ marginTop: 10 }}>
+                <b>AI facial report</b>
+                <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>{result.aiReport}</p>
               </div>
             )}
           </div>

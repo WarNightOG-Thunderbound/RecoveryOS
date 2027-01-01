@@ -94,7 +94,14 @@ export default function InsightsPage() {
       const text = await extractText(file);
       const a = analyzeText(text);
       const inMyList = a.meds.filter(m => myMeds.some(mm => mm.name && (mm.name.toLowerCase().includes(m.n.split(' ')[0].toLowerCase()) || m.n.toLowerCase().includes(mm.name.toLowerCase()))));
-      setMedScan({ busy: false, found: a.meds, conds: a.conds, matched: inMyList, raw: text.slice(0, 400) });
+      setMedScan({ busy: false, found: a.meds, conds: a.conds, matched: inMyList, raw: text.slice(0, 400), ai: null, aiBusy: true });
+      // AI narrative report on the label text
+      const myList = myMeds.map(m => m.name + (m.dose ? ' ' + m.dose : '')).join(', ') || 'none recorded';
+      const ai = await askAI(
+        'This text was OCR-read from a medicine label/packaging:\n"""\n' + text.slice(0, 3000) + '\n"""\nThe user\'s current medicines: ' + myList + '. Write a short practical report (max 150 words): medicine name(s) and what they\'re for, key cautions (food, alcohol, other drugs), whether it matches their list, and one safety tip. Plain language.',
+        { system: 'You are a pharmacist assistant. Be accurate, mention uncertainty when the OCR text is unclear, never invent drug names not present in the text.', maxTokens: 350 }
+      );
+      setMedScan(s => s && s.busy === false ? { ...s, ai, aiBusy: false } : s);
     } catch (err) { setMedScan({ busy: false, err: err.message }); }
   }
 
@@ -175,6 +182,13 @@ export default function InsightsPage() {
                 </div>
               );
             })}
+            {medScan.aiBusy && <p className="muted" style={{ fontSize: '.82rem' }}>AI is reading the label…</p>}
+            {medScan.ai && (
+              <div className="sev-info box-sm">
+                <b>AI report</b>
+                <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>{medScan.ai}</p>
+              </div>
+            )}
             {medScan.conds.length > 0 && <div className="sev-warn box-sm"><b>Conditions mentioned on label:</b> {medScan.conds.map(c => c.n).join(', ')}</div>}
             {medScan.found.length > 0 && <p className="muted" style={{ fontSize: '.78rem' }}>Tip: add recognised medicines to Today → Medicines so reminders and interaction checks cover them.</p>}
           </motion.div>

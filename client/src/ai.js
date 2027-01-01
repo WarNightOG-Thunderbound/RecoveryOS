@@ -9,14 +9,14 @@ const KEY_STORE = 'on_ai_keys';
 // OpenAI-compatible free-tier providers. `key: true` = user must supply a key.
 export const AI_PROVIDERS = [
   { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: true, signup: 'https://console.groq.com/keys', note: 'Fastest — free tier, no card' },
-  { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true, signup: 'https://aistudio.google.com/apikey', note: 'Free tier via Google AI Studio' },
+  { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true, signup: 'https://aistudio.google.com/apikey', note: 'Free tier via Google AI Studio — vision capable', vision: true },
   { id: 'openrouter', name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', key: true, signup: 'https://openrouter.ai/keys', note: 'Many :free models behind one key' },
   { id: 'cerebras', name: 'Cerebras', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama-3.3-70b', key: true, signup: 'https://cloud.cerebras.ai/', note: 'Very fast inference, free tier' },
   { id: 'github', name: 'GitHub Models', endpoint: 'https://models.github.ai/inference/chat/completions', model: 'openai/gpt-4o-mini', key: true, signup: 'https://github.com/settings/tokens', note: 'Use a GitHub personal access token' },
   { id: 'mistral', name: 'Mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', key: true, signup: 'https://console.mistral.ai/', note: 'Free experiment tier' },
   { id: 'nvidia', name: 'NVIDIA NIM', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'meta/llama-3.3-70b-instruct', key: true, signup: 'https://build.nvidia.com/', note: 'Free dev keys' },
   // hosted gateway — our Cloudflare Worker pool, no key needed (used before built-in fallback)
-  { id: 'gateway', name: 'RecoveryOS AI (hosted)', endpoint: 'https://recoveryos-ai.warnightog-thunderbound.workers.dev/v1/chat/completions', model: 'auto', key: false, signup: '', note: 'Hosted pool — works with zero setup' },
+  { id: 'gateway', name: 'RecoveryOS AI (hosted)', endpoint: 'https://recoveryos-ai.warnightog-thunderbound.workers.dev/v1/chat/completions', model: 'auto', key: false, signup: '', note: 'Hosted pool — works with zero setup', vision: true },
   // built-in fallback — no key needed
   { id: 'pollinations', name: 'Pollinations (built-in)', endpoint: 'https://text.pollinations.ai/openai', model: 'openai', key: false, signup: '', note: 'Default free fallback — no setup needed' },
 ];
@@ -63,6 +63,22 @@ export async function askAI(prompt, { system = DEFAULT_SYSTEM, maxTokens = 400 }
     { role: 'user', content: prompt },
   ];
   for (const p of whichProvidersReady()) {
+    const res = await callProvider(p, messages, maxTokens);
+    if (res) return res.text;
+  }
+  return null;
+}
+
+// Vision request — sends an image (data URL) + prompt to vision-capable providers only.
+export async function askAIVision(prompt, dataUrl, { system = DEFAULT_SYSTEM, maxTokens = 600 } = {}) {
+  const messages = [
+    { role: 'system', content: system },
+    { role: 'user', content: [
+      { type: 'text', text: prompt },
+      { type: 'image_url', image_url: { url: dataUrl } },
+    ]},
+  ];
+  for (const p of whichProvidersReady().filter(x => x.vision)) {
     const res = await callProvider(p, messages, maxTokens);
     if (res) return res.text;
   }

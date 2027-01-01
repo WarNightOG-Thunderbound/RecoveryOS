@@ -70,7 +70,7 @@ export const TESTS = [
     ],
     opts: ['Never', 'Almost never', 'Sometimes', 'Fairly often', 'Very often'].map((t, i) => ({ t, s: i })),
     // PSS-4: items 2,3 reversed
-    score: a => { const rev = [0, 3 - a[1], 3 - a[2], 0]; return a[0] * 0 + a[0] + rev[1] + rev[2] + a[3]; },
+    score: a => a[0] + (4 - a[1]) + (4 - a[2]) + a[3],
     band: s => s <= 4 ? { label: 'Low stress', cls: 'ok', advice: 'Low perceived stress — healthy range.' }
       : s <= 7 ? { label: 'Moderate stress', cls: 'info', advice: 'Moderate stress — normal life demands. Stress-management habits can help.' }
       : s <= 9 ? { label: 'High stress', cls: 'warn', advice: 'High stress — consider reducing load and talking to someone.' }

@@ -11,11 +11,11 @@ const cors = {
 
 // Ordered provider pool — first with a configured key wins, failover on error.
 const PROVIDERS = [
-  { id: 'groq', envKey: 'GROQ_KEY', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' },
-  { id: 'gemini', envKey: 'GEMINI_KEY', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash' },
-  { id: 'cerebras', envKey: 'CEREBRAS_KEY', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama-3.3-70b' },
-  { id: 'openrouter', envKey: 'OPENROUTER_KEY', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },
-  { id: 'mistral', envKey: 'MISTRAL_KEY', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest' },
+  { id: 'groq', envKey: 'GROQ_KEY', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', vision: false },
+  { id: 'gemini', envKey: 'GEMINI_KEY', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', vision: true },
+  { id: 'cerebras', envKey: 'CEREBRAS_KEY', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama-3.3-70b', vision: false },
+  { id: 'openrouter', envKey: 'OPENROUTER_KEY', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', vision: false },
+  { id: 'mistral', envKey: 'MISTRAL_KEY', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', vision: false },
 ];
 
 const MAX_TOKENS = 600;
@@ -58,9 +58,11 @@ export default {
     const messages = Array.isArray(body.messages) ? body.messages.slice(0, 8) : null;
     if (!messages || !messages.length) return Response.json({ error: 'messages required' }, { status: 400, headers: cors });
     const maxTokens = Math.min(+(body.max_tokens || MAX_TOKENS) || MAX_TOKENS, 1200);
+    const hasImage = messages.some(m => Array.isArray(m.content) && m.content.some(c => c && (c.type === 'image_url' || c.type === 'input_image')));
 
     const tried = [];
     for (const p of PROVIDERS) {
+      if (hasImage && !p.vision) continue; // text-only providers can't see images
       const key = env[p.envKey];
       if (!key) continue;
       tried.push(p.id);
