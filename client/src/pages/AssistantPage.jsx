@@ -1,8 +1,9 @@
 import { useRef, useState, useEffect } from 'react';
-import { Bot, Send, CheckCircle2, ChevronRight, Sparkles } from 'lucide-react';
+import { Bot, Send, CheckCircle2, ChevronRight, Sparkles, Paperclip } from 'lucide-react';
 import { useStore, mutate, today } from '../store';
-import { allFindings } from '../analyze';
+import { allFindings, extractText, analyzeText, rebuildAutoAlerts } from '../analyze';
 import { askAI, aiCheckClaim } from '../ai';
+import { MEDS } from '../knowledge';
 import { Card } from '../components/ui';
 
 const dkey = () => today();
@@ -103,6 +104,15 @@ function buildActions(S, go) {
         return { ok: true, msg: 'Could not verify automatically — try the Learn tab myth checker.' };
       },
     },
+    remember: {
+      desc: 'Store a lasting fact about the user (condition, allergy, preference, history). Params: fact (short statement). Call this when the user shares personal health info worth remembering.',
+      run: p => {
+        const fact = String(p.fact || '').trim().slice(0, 200);
+        if (!fact) return { ok: false, msg: 'Need a fact.' };
+        mutate(s => ({ aiMemory: ((s.aiMemory || '') + ' ' + fact).trim().slice(-1200) }));
+        return { ok: true, msg: 'Remembered: ' + fact, silent: true };
+      },
+    },
     navigate: {
       desc: 'Open a section of the app for the user. Params: page — one of: home, today, fuel, scan, insights, learn, docs, surgery, menu, guide.',
       run: p => {
@@ -114,28 +124,45 @@ function buildActions(S, go) {
 }
 const TABS = ['home', 'today', 'fuel', 'scan', 'insights', 'learn', 'docs', 'surgery', 'menu', 'guide'];
 
-function parseAction(text) {
-  // try fenced block first, then first-{ to last-} slice (params contain nested braces)
-  const fence = text.match(/```(?:json)?\s*([\s\S]*?)```/);
-  const candidates = [];
-  if (fence) candidates.push(fence[1]);
-  const i = text.indexOf('{'), j = text.lastIndexOf('}');
-  if (i >= 0 && j > i) candidates.push(text.slice(i, j + 1));
-  for (const c of candidates) {
+// extract every JSON object/array containing "action" — supports multi-action replies
+function parseActions(text) {
+  const out = [];
+  const re = /```(?:json|actions)?\s*([\s\S]*?)```/g;
+  let m;
+  while ((m = re.exec(text))) {
     try {
-      const parsed = JSON.parse(c);
-      if (parsed && parsed.action) return parsed;
+      const j = JSON.parse(m[1]);
+      (Array.isArray(j) ? j : [j]).forEach(x => { if (x && x.action) out.push(x); });
     } catch (e) {}
   }
-  return null;
+  if (!out.length) {
+    const i = text.indexOf('{'), j = text.lastIndexOf('}');
+    if (i >= 0 && j > i) {
+      try {
+        const p = JSON.parse(text.slice(i, j + 1));
+        (Array.isArray(p) ? p : [p]).forEach(x => { if (x && x.action) out.push(x); });
+      } catch (e) {}
+    }
+  }
+  return out;
 }
 
 export default function AssistantPage({ go }) {
   const S = useStore();
-  const [msgs, setMsgs] = useState([]);
+  const [msgs, setMsgsState] = useState(() => (S.assistant || []).slice(-50));
   const [input, setInput] = useState('');
   const [busy, setBusy] = useState(false);
+  const [uploading, setUploading] = useState(false);
   const endRef = useRef();
+  const fileRef = useRef();
+
+  const msgsRef = useRef(msgs);
+  const setMsgs = list => {
+    const next = typeof list === 'function' ? list(msgsRef.current) : list;
+    msgsRef.current = next;
+    setMsgsState(next);
+    mutate(s => ({ assistant: next.slice(-100) })); // persists + syncs to account
+  };
 
   useEffect(() => { endRef.current?.scrollIntoView({ behavior: 'smooth' }); }, [msgs, busy]);
 
@@ -155,6 +182,7 @@ export default function AssistantPage({ go }) {
       '- Today check-in: ' + (j ? 'logged (pain ' + j.pain + ', mood ' + j.mood + ')' : 'not yet'),
       '- Water today: ' + (S.water && S.water.d === td ? S.water.n : 0) + ' glasses',
       '- Documents uploaded: ' + (S.docs || []).length,
+      '- What you remember about the user: ' + (S.aiMemory || 'nothing yet'),
     ].join('\n');
   }
 
@@ -164,7 +192,7 @@ export default function AssistantPage({ go }) {
     const msg = (text ?? input).trim();
     if (!msg || busy) return;
     setInput('');
-    const history = [...msgs, { role: 'user', content: msg }];
+    const history = [...msgsRef.current, { role: 'user', content: msg }];
     setMsgs(history);
     setBusy(true);
 
@@ -176,9 +204,11 @@ AVAILABLE ACTIONS (use when the user asks you to DO something):
 ${ACTION_DOCS}
 
 RULES:
-- To perform an action, reply with ONLY a JSON object like {"action":"add_medication","params":{"name":"Metformin","dose":"500mg","times":["08:00","20:00"]}} — nothing else.
+- To perform action(s), reply with ONLY a JSON object {"action":"name","params":{...}} — or for several, a JSON array [{"action":...},{"action":...}] inside a \`\`\`json fence. Nothing else on those lines.
+- When the user shares personal health info in prose (their conditions, history, allergies, "tell you about me"), extract it: emit add_condition for each condition, remember for key lasting facts, then a one-line summary as plain text AFTER the JSON.
 - If the user is just asking a question or chatting, reply in plain helpful text (max 120 words). For health questions give practical general info and remind them it's not medical advice.
 - For symptoms that sound serious (chest pain, severe breathlessness, stroke signs, heavy bleeding, self-harm thoughts), tell them to seek emergency care immediately.
+- You may combine a short text answer with action JSON when both fit.
 - Today's date is ${new Date().toISOString().slice(0, 10)}.`;
 
     const aiMsgs = history.slice(-8).map(m => ({ role: m.role === 'ai' ? 'assistant' : m.role, content: m.content }));
@@ -189,21 +219,63 @@ RULES:
       setBusy(false); return;
     }
 
-    const act = parseAction(out);
-    if (act && buildActions(S, go)[act.action]) {
-      const res = await buildActions(S, go)[act.action].run(act.params || {});
-      if (res.ok) {
-        setMsgs(h => [...h, { role: 'ai', content: res.msg, action: true }]);
-        // let the AI add a natural follow-up line
-        const follow = await askAI('The action succeeded: ' + res.msg + '. Reply in one short friendly sentence confirming what was done for the user.', { system: 'You are a brief helpful assistant. One sentence only.', maxTokens: 60 });
-        if (follow) setMsgs(h => [...h, { role: 'ai', content: follow }]);
-      } else {
-        setMsgs(h => [...h, { role: 'ai', content: res.msg }]);
+    const acts = parseActions(out);
+    const valid = acts.filter(a => buildActions(S, go)[a.action]);
+    if (valid.length) {
+      const results = [];
+      for (const a of valid) {
+        const res = await buildActions(S, go)[a.action].run(a.params || {});
+        if (res.ok && !res.silent) results.push(res.msg);
+        else if (!res.ok) results.push('Couldn\u2019t ' + a.action + ': ' + res.msg);
       }
+      if (results.length) setMsgs(h => [...h, { role: 'ai', content: results.join(' '), action: true }]);
+      // any leftover plain text (non-JSON part of the reply) still shows
+      const plain = out.replace(/```[\s\S]*?```/g, '').replace(/\{[\s\S]*\}/g, '').trim();
+      if (plain) setMsgs(h => [...h, { role: 'ai', content: plain }]);
     } else {
       setMsgs(h => [...h, { role: 'ai', content: out }]);
     }
     setBusy(false);
+  }
+
+  /* ---- upload: prescription / document / photo → full document pipeline ---- */
+  const defaultTimes = name => {
+    const k = MEDS.find(([re]) => re.test(name));
+    const t = k ? k[1].timing || '' : '';
+    if (/evening|night/i.test(t)) return ['20:00'];
+    if (/weekly|as needed|as prescribed/i.test(t)) return [];
+    return ['08:00'];
+  };
+  async function onUpload(e) {
+    const file = e.target.files && e.target.files[0];
+    e.target.value = '';
+    if (!file || uploading) return;
+    setUploading(true);
+    setMsgs(h => [...h, { role: 'user', content: '📎 ' + (file.name || 'attachment') }]);
+    try {
+      const text = await extractText(file);
+      const a = analyzeText(text);
+      const doc = { id: 'chat' + Date.now(), name: file.name || 'chat-upload', size: file.size || text.length, date: today(), text, a, analyzed: today(), research: {}, chatUpload: true };
+      mutate(s => {
+        const docs = [doc, ...(s.docs || [])];
+        const existingMedNames = new Set((s.meds || []).map(m => m.name.toLowerCase()));
+        const newMeds = (a.meds || []).filter(m => !existingMedNames.has(m.n.toLowerCase()) && defaultTimes(m.n).length)
+          .map(m => ({ id: 'm' + Math.random().toString(36).slice(2), name: m.n, dose: '', times: defaultTimes(m.n), taken: {} }));
+        return {
+          docs,
+          meds: [...(s.meds || []), ...newMeds],
+          alerts: [...rebuildAutoAlerts(docs), ...(s.alerts || []).filter(x => x.kind !== 'auto')],
+        };
+      });
+      const bits = [];
+      if (a.conds?.length) bits.push('conditions: ' + a.conds.map(c => c.n).join(', '));
+      if (a.meds?.length) bits.push('medicines: ' + a.meds.map(m => m.n).join(', '));
+      if (a.reds?.length) bits.push('warning signs flagged: ' + a.reds.length);
+      setMsgs(h => [...h, { role: 'ai', content: 'Got it — I read "' + (file.name || 'your file') + '" and saved it to your documents. Found ' + (bits.join('; ') || 'no clear conditions or medicines — the text was still saved') + '. Your diet plan, prevention card, alerts' + (a.meds?.length ? ' and medication schedule' : '') + ' updated automatically.', action: true }]);
+    } catch (err) {
+      setMsgs(h => [...h, { role: 'ai', content: 'Couldn\u2019t read that file (' + (err.message || 'unknown error') + '). Try a clearer photo or PDF — or type the details instead.' }]);
+    }
+    setUploading(false);
   }
 
   const SUGGESTIONS = [
@@ -213,6 +285,8 @@ RULES:
     'Is it true that vaccines cause autism?',
     'Add diabetes to my conditions and plan my meals',
     'Remind me to check in at 8:30am and drink water at 10,12,15,18',
+    'Here is my story: I\u2019m 45, type 2 diabetes and high BP, on metformin and amlodipine, had knee surgery last month',
+    'Upload a prescription or lab report for me',
   ];
 
   return (
@@ -242,9 +316,11 @@ RULES:
           {busy && <div className="chat-msg ai"><Sparkles size={14} /> Thinking…</div>}
           <div ref={endRef} />
         </div>
+        <input ref={fileRef} type="file" accept="image/*,.pdf,.txt,.doc,.docx" hidden onChange={onUpload} />
         <form className="row-gap" style={{ marginTop: 12 }} onSubmit={e => { e.preventDefault(); send(); }}>
-          <input className="inp" style={{ flex: 1 }} placeholder="Ask anything or tell me what to do…" value={input} onChange={e => setInput(e.target.value)} disabled={busy} />
-          <button className="btn primary" type="submit" disabled={busy || !input.trim()}><Send size={15} /></button>
+          <button type="button" className="btn ghost" onClick={() => fileRef.current.click()} disabled={uploading || busy} title="Upload prescription, document or photo"><Paperclip size={16} /></button>
+          <input className="inp" style={{ flex: 1 }} placeholder={uploading ? 'Reading your file…' : 'Ask anything, tell me about you, or drop a prescription…'} value={input} onChange={e => setInput(e.target.value)} disabled={busy || uploading} />
+          <button className="btn primary" type="submit" disabled={busy || uploading || !input.trim()}><Send size={15} /></button>
         </form>
         <p className="muted" style={{ fontSize: '.76rem', marginTop: 10 }}><ChevronRight size={11} style={{ verticalAlign: -1 }} /> Actions actually change your data — meds, check-ins, reminders, conditions, appointments. Review what it does; everything is editable in the other tabs. AI answers are general info, not medical advice.</p>
       </Card>
