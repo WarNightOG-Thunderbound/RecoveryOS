@@ -7,6 +7,7 @@ import { ref, remove } from 'firebase/database';
 import { Card } from '../components/ui';
 import { analyzeText, rebuildAutoAlerts, allFindings } from '../analyze';
 import { ensurePush, syncPush, removePush } from '../push';
+import { AI_PROVIDERS, getAiKeys, setAiKey } from '../ai';
 
 const DEMO = [
   { name: '(demo) Discharge summary.txt', text: `DISCHARGE SUMMARY — General Hospital. Patient: 58-year-old with type 2 diabetes mellitus, hypertension and high cholesterol. Current medications: Metformin 500 mg twice daily with food, Lisinopril 10 mg every morning, Atorvastatin 20 mg at night, Omeprazole 20 mg before breakfast for acid reflux. Advise: check blood sugar daily, avoid NSAIDs such as ibuprofen, attend BP monitoring clinic in 2 weeks, seek urgent care for chest pain or very high fever.` },
@@ -63,6 +64,45 @@ function NotifStatus() {
             <li><b>Mac:</b> System Settings → Notifications → find the browser → allow.</li>
           </ul>
           <p style={{ marginBottom: 0 }}>After enabling, tap <b>Check again</b> above — push reminders will start working.</p>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function AiSettings() {
+  const [keys, setKeys] = useState(getAiKeys());
+  const [open, setOpen] = useState(false);
+  const ready = AI_PROVIDERS.filter(p => !p.key || keys[p.id]);
+  return (
+    <div style={{ marginTop: 12 }}>
+      <div className="row-gap" style={{ alignItems: 'center', flexWrap: 'wrap' }}>
+        <span className={'pill ' + (ready.length > 1 ? 'ok' : 'info')}>
+          {ready.length} AI provider{ready.length === 1 ? '' : 's'} ready{keys && Object.keys(keys).length ? ' · ' + Object.keys(keys).length + ' key' + (Object.keys(keys).length > 1 ? 's' : '') + ' added' : ''}
+        </span>
+        <button className="btn sm ghost" onClick={() => setOpen(o => !o)}>{open ? 'Hide providers' : 'Add your own keys (BYOK)'}</button>
+      </div>
+      <p className="muted" style={{ fontSize: '.78rem', marginTop: 6 }}>Works out of the box with the built-in free provider. Add free keys from Groq, Gemini, OpenRouter etc. for faster/better answers — the app tries each in order and fails over automatically. Keys stay on this device only, never synced.</p>
+      {open && (
+        <div style={{ marginTop: 12, display: 'flex', flexDirection: 'column', gap: 10 }}>
+          {AI_PROVIDERS.map(p => (
+            <div key={p.id} style={{ border: '1px solid var(--line)', borderRadius: 10, padding: 10 }}>
+              <div className="row-gap" style={{ justifyContent: 'space-between', flexWrap: 'wrap' }}>
+                <b style={{ fontSize: '.88rem' }}>{p.name}</b>
+                <span className="muted" style={{ fontSize: '.74rem' }}>{p.note}</span>
+              </div>
+              {p.key ? (
+                <div className="row-gap" style={{ marginTop: 8 }}>
+                  <input className="inp" type="password" placeholder="Paste free API key" value={keys[p.id] || ''}
+                    onChange={e => { const v = e.target.value; setKeys(k => ({ ...k, [p.id]: v })); }}
+                    onBlur={e => setAiKey(p.id, e.target.value)} />
+                  {p.signup && <a className="btn sm ghost" href={p.signup} target="_blank" rel="noreferrer">Get free key ↗</a>}
+                </div>
+              ) : (
+                <p className="muted" style={{ fontSize: '.76rem', margin: '6px 0 0' }}>Built-in — no key needed. Always used as the final fallback.</p>
+              )}
+            </div>
+          ))}
         </div>
       )}
     </div>
@@ -227,6 +267,10 @@ export default function MenuPage({ go }) {
           </div>
         </label>
         <p className="muted">In-app reminders work while the app is open; cloud push alerts reach your phone even when it's closed (requires the push worker to be deployed). Requires notification permission.</p>
+      </Card>
+
+      <Card title="AI assistant" sub="powers myth checks, symptom assessment, Q&A and meal plans">
+        <AiSettings />
       </Card>
 
       <Card title="Your data">
