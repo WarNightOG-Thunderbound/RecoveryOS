@@ -67,7 +67,7 @@ export default function HomePage({ go }) {
         </div>
       </Card>
 
-      {(week.length > 0 || scansWeek.length > 0) && (
+      {(week.length > 0 || scanTrend !== null) && (
         <Card title="This week" sub="your recovery trend">
           <div className="stat-grid">
             {painW !== null && <Stat icon={<HeartPulse size={20} />} value={painW.toFixed(1)} label={painP !== null ? `avg pain · was ${painP.toFixed(1)}` : 'avg pain /10'} />}
