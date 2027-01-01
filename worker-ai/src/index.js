@@ -11,7 +11,7 @@ const cors = {
 
 // Ordered provider pool — first with a configured key wins, failover on error.
 const PROVIDERS = [
-  { id: 'groq', envKey: 'GROQ_KEY', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile' },
+  { id: 'groq', envKey: 'GROQ_KEY', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b' },
   { id: 'gemini', envKey: 'GEMINI_KEY', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash' },
   { id: 'cerebras', envKey: 'CEREBRAS_KEY', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama-3.3-70b' },
   { id: 'openrouter', envKey: 'OPENROUTER_KEY', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free' },

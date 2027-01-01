@@ -8,7 +8,7 @@ const KEY_STORE = 'on_ai_keys';
 
 // OpenAI-compatible free-tier providers. `key: true` = user must supply a key.
 export const AI_PROVIDERS = [
-  { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'llama-3.3-70b-versatile', key: true, signup: 'https://console.groq.com/keys', note: 'Fastest — free tier, no card' },
+  { id: 'groq', name: 'Groq', endpoint: 'https://api.groq.com/openai/v1/chat/completions', model: 'openai/gpt-oss-120b', key: true, signup: 'https://console.groq.com/keys', note: 'Fastest — free tier, no card' },
   { id: 'gemini', name: 'Google Gemini', endpoint: 'https://generativelanguage.googleapis.com/v1beta/openai/chat/completions', model: 'gemini-2.5-flash', key: true, signup: 'https://aistudio.google.com/apikey', note: 'Free tier via Google AI Studio' },
   { id: 'openrouter', name: 'OpenRouter', endpoint: 'https://openrouter.ai/api/v1/chat/completions', model: 'meta-llama/llama-3.3-70b-instruct:free', key: true, signup: 'https://openrouter.ai/keys', note: 'Many :free models behind one key' },
   { id: 'cerebras', name: 'Cerebras', endpoint: 'https://api.cerebras.ai/v1/chat/completions', model: 'llama-3.3-70b', key: true, signup: 'https://cloud.cerebras.ai/', note: 'Very fast inference, free tier' },
