@@ -5,6 +5,7 @@ import { useStore, mutate, today } from '../store';
 import { Card, sevIcon, sevCls, Pill as Tag } from '../components/ui';
 import { SYMPTOMS, MEDS, MED_PAIRS } from '../knowledge';
 import { extractText, analyzeText, allFindings } from '../analyze';
+import { askAI } from '../ai';
 
 export default function InsightsPage() {
   const S = useStore();
@@ -51,12 +52,18 @@ export default function InsightsPage() {
     return out.slice(0, 5);
   })();
 
-  function check() {
+  async function check() {
     const t = feel.trim(); if (!t) return;
     const hits = SYMPTOMS.filter(([re]) => re.test(t)).map(([, s]) => s);
     const uniq = [...new Map(hits.map(h => [h.t.slice(0, 30), h])).values()];
-    setResult({ t, uniq });
+    setResult({ t, uniq, ai: null, aiBusy: true });
     mutate(s => ({ log: [{ d: today(), t: t.slice(0, 200) }, ...(s.log || [])].slice(0, 50) }));
+    const condTxt = conds.length ? ' The person has these known conditions: ' + conds.map(c => c.n).join(', ') + '.' : '';
+    const ai = await askAI(
+      `Someone describes their symptoms like this: "${t}".${condTxt}\nGive a short plain-language assessment: what it might be, how serious it sounds (self-care / see a doctor soon / urgent), and 2-3 practical next steps. Max 120 words.`,
+      { system: 'You are a careful triage assistant. Be honest about uncertainty. Never diagnose definitively. If symptoms sound serious (chest pain, severe breathlessness, confusion, signs of stroke, heavy bleeding, thoughts of self-harm), say to seek emergency care immediately. End with a one-line reminder that this is not a diagnosis.', maxTokens: 300 }
+    );
+    setResult(r => r && r.t === t ? { ...r, ai, aiBusy: false } : r);
   }
 
   function checkMeds() {
@@ -104,7 +111,7 @@ export default function InsightsPage() {
         </Card>
       )}
 
-      <Card title="How are you feeling?" sub="describe symptoms in your own words">
+      <Card title="How are you feeling?" sub="describe symptoms — instant match + AI assessment">
         <textarea className="area" rows={3} value={feel} onChange={e => setFeel(e.target.value)} placeholder="e.g. bad headache since yesterday and feel dizzy…" />
         <button className="btn" onClick={check} disabled={!feel.trim()}><HeartPulse size={16} /> Check</button>
 
@@ -118,6 +125,13 @@ export default function InsightsPage() {
               </div>
             ))}
             {result.uniq.some(h => h.sev === 'urgent') && <p className="err-text">If this is an emergency, call your local emergency number now.</p>}
+            {result.aiBusy && <p className="muted" style={{ fontSize: '.82rem' }}>AI is reading your description…</p>}
+            {result.ai && (
+              <div className="sev-info box-sm" style={{ marginTop: 8 }}>
+                <b>AI assessment</b>
+                <p style={{ margin: '6px 0 0', whiteSpace: 'pre-wrap' }}>{result.ai}</p>
+              </div>
+            )}
           </motion.div>
         )}
       </Card>

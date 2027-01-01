@@ -5,6 +5,7 @@ import { useStore, mutate, today } from '../store';
 import { Card, Pill as Tag } from '../components/ui';
 import { allFindings } from '../analyze';
 import { DIET_ADVICE } from '../knowledge';
+import { askAI } from '../ai';
 
 const loadJS = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const enc = encodeURIComponent;
@@ -288,7 +289,29 @@ export default function FuelPage() {
             <b>Today\u2019s plate</b><br />½ plate vegetables or salad · ¼ lean protein (eggs, fish, beans, chicken) · ¼ whole grains or starchy veg · water with meals. Adjust portions to your weight goals.
           </div>
         )}
+        <AiMealPlan conds={conds.map(c => c.n)} />
       </Card>
+    </div>
+  );
+}
+
+function AiMealPlan({ conds }) {
+  const [busy, setBusy] = useState(false);
+  const [plan, setPlan] = useState(null);
+  const gen = async () => {
+    setBusy(true); setPlan(null);
+    const condTxt = conds.length ? 'The person has: ' + conds.join(', ') + '. ' : '';
+    const ans = await askAI(
+      `${condTxt}Write a simple 1-day meal plan (breakfast, lunch, dinner, snack) that fits these conditions. Use everyday foods, give rough portions, and keep it under 180 words. End with one hydration tip.`,
+      { system: 'You are a practical diet assistant. Keep advice general, flag that a dietitian/doctor should confirm major changes, and never suggest stopping medication.', maxTokens: 400 }
+    );
+    setBusy(false);
+    setPlan(ans || 'The meal planner is unavailable right now — try again in a moment.');
+  };
+  return (
+    <div style={{ marginTop: 14 }}>
+      <button className="btn sm" onClick={gen} disabled={busy}><Salad size={14} /> {busy ? 'Planning…' : plan ? 'Regenerate AI meal plan' : 'Generate AI meal plan'}</button>
+      {plan && <div className="sev-info box-sm" style={{ marginTop: 10 }}><p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{plan}</p></div>}
     </div>
   );
 }

@@ -3,6 +3,7 @@ import { ShieldCheck, ExternalLink, ChevronDown, Search, AlertTriangle, CheckCir
 import { useStore } from '../store';
 import { allFindings } from '../analyze';
 import { CONDS } from '../knowledge';
+import { askAI, aiCheckClaim } from '../ai';
 import { Card, Pill, Skeleton, Empty } from '../components/ui';
 
 /* ---------- health news via Google News RSS (free, no key) ---------- */
@@ -15,11 +16,24 @@ function parseRss(xml) {
     source: it.querySelector('source')?.textContent || 'News',
   })).filter(x => x.title && x.link);
 }
+const NEWS_URL = q => 'https://news.google.com/rss/search?q=' + encodeURIComponent(q + ' when:14d') + '&hl=en-US&gl=US&ceid=US:en';
+const PROXIES = [
+  u => u, // direct (works if CORS ever allowed)
+  u => 'https://api.allorigins.win/raw?url=' + encodeURIComponent(u),
+  u => 'https://corsproxy.io/?url=' + encodeURIComponent(u),
+];
 async function fetchNews(query) {
-  const url = 'https://news.google.com/rss/search?q=' + encodeURIComponent(query + ' when:14d') + '&hl=en-US&gl=US&ceid=US:en';
-  const r = await fetch(url);
-  if (!r.ok) throw new Error('news fetch failed');
-  return parseRss(await r.text());
+  let lastErr;
+  for (const wrap of PROXIES) {
+    try {
+      const r = await fetch(wrap(NEWS_URL(query)));
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      const items = parseRss(await r.text());
+      if (items.length) return items;
+      lastErr = new Error('empty feed');
+    } catch (e) { lastErr = e; }
+  }
+  throw lastErr || new Error('news fetch failed');
 }
 
 /* ---------- myth vs fact knowledge base ---------- */
@@ -102,6 +116,10 @@ export default function LearnPage() {
   const [claim, setClaim] = useState('');
   const [checked, setChecked] = useState(null);
   const [vids, setVids] = useState({}); // query -> true when iframe loaded
+  const [checking, setChecking] = useState(false);
+  const [aiQ, setAiQ] = useState('');
+  const [aiBusy, setAiBusy] = useState(false);
+  const [aiAns, setAiAns] = useState(null);
 
   const found = allFindings(S.docs || []);
   const conds = [...found.conds, ...(S.conds || []).filter(n => !found.conds.some(c => c.n.toLowerCase() === n.toLowerCase())).map(n => ({ n }))];
@@ -139,9 +157,28 @@ export default function LearnPage() {
     } catch (e) { setWiki(w => ({ ...w, [name]: 'Could not load summary.' })); }
   }
 
-  function doCheck(e) {
+  async function checkText(text) {
+    const local = mythCheck(text);
+    if (local !== 'NO_MATCH') { setChecked(local); return; }
+    setChecking(true); setChecked(null);
+    const ai = await aiCheckClaim(text);
+    setChecking(false);
+    if (ai) setChecked({ ...ai, ai: true });
+    else setChecked('NO_MATCH');
+  }
+
+  async function doCheck(e) {
+    e?.preventDefault();
+    await checkText(claim);
+  }
+
+  async function doAsk(e) {
     e.preventDefault();
-    setChecked(mythCheck(claim));
+    if (!aiQ.trim() || aiBusy) return;
+    setAiBusy(true); setAiAns(null);
+    const ans = await askAI(aiQ.trim(), { maxTokens: 450 });
+    setAiBusy(false);
+    setAiAns(ans || 'The assistant is unavailable right now — try again in a moment.');
   }
 
   return (
@@ -155,28 +192,45 @@ export default function LearnPage() {
       <Card title="Myth vs fact" sub="spot fake health advice — 24 common myths checked against reliable sources">
         <form className="row-gap" onSubmit={doCheck}>
           <input className="inp" style={{ flex: 1 }} placeholder="Type a health claim or myth…" value={claim} onChange={e => setClaim(e.target.value)} />
-          <button className="btn primary" type="submit" disabled={!claim.trim()}><Search size={15} /> Check</button>
+          <button className="btn primary" type="submit" disabled={!claim.trim() || checking}>{checking ? 'Checking…' : <><Search size={15} /> Check</>}</button>
         </form>
         {!claim && (
           <div className="chips" style={{ marginTop: 12 }}>
             {['vaccines cause autism', 'cracking knuckles causes arthritis', 'you must drink 8 glasses of water', 'microwaves cause cancer', 'organic food is more nutritious', 'swallowed gum stays in your stomach for 7 years'].map(ex => (
-              <button key={ex} className="pill info" style={{ cursor: 'pointer' }} onClick={() => { setClaim(ex); setChecked(mythCheck(ex)); }}>{ex}</button>
+              <button key={ex} className="pill info" style={{ cursor: 'pointer' }} onClick={() => { setClaim(ex); checkText(ex); }}>{ex}</button>
             ))}
           </div>
         )}
-        {claim && !checked && <p className="muted" style={{ marginTop: 10, fontSize: '.82rem' }}>Press Check (or Enter) to verify that claim.</p>}
+        {checking && <p className="muted" style={{ marginTop: 10, fontSize: '.82rem' }}>Asking the AI checker…</p>}
+        {claim && !checked && !checking && <p className="muted" style={{ marginTop: 10, fontSize: '.82rem' }}>Press Check (or Enter) to verify that claim — local database first, AI for anything else.</p>}
         {checked === 'NO_MATCH' && <p className="muted" style={{ marginTop: 10 }}>No matching entry — this claim isn't in the knowledge base. Verify it at <a href="https://www.who.int/" target="_blank" rel="noreferrer">WHO</a>, <a href="https://www.nhs.uk/" target="_blank" rel="noreferrer">NHS</a> or <a href="https://www.cdc.gov/" target="_blank" rel="noreferrer">CDC</a> before trusting it.</p>}
         {checked && checked !== 'NO_MATCH' && (() => {
           const m = VERDICT_META[checked.verdict];
           const MIcon = m.icon;
           return (
             <div className={'sev-' + m.cls + ' box-sm'} style={{ marginTop: 12 }}>
-              <b><MIcon size={14} style={{ verticalAlign: -2 }} /> {m.label} — {checked.topic}</b>
+              <b><MIcon size={14} style={{ verticalAlign: -2 }} /> {m.label} — {checked.topic}{checked.ai ? ' · AI answer' : ''}</b>
               <p style={{ margin: '6px 0 0' }}>{checked.truth}</p>
-              <a href={checked.src} target="_blank" rel="noreferrer" style={{ fontSize: '.8rem' }}>Verify at source ↗</a>
+              {checked.src && (checked.ai
+                ? <span className="muted" style={{ fontSize: '.8rem' }}>Source: {checked.src}</span>
+                : <a href={checked.src} target="_blank" rel="noreferrer" style={{ fontSize: '.8rem' }}>Verify at source ↗</a>)}
             </div>
           );
         })()}
+      </Card>
+
+      {/* AI health assistant */}
+      <Card title="Ask the health assistant" sub="any health question — AI answers in plain words, instant">
+        <form className="row-gap" onSubmit={doAsk}>
+          <input className="inp" style={{ flex: 1 }} placeholder="e.g. Is it safe to take ibuprofen with my blood pressure tablets?" value={aiQ} onChange={e => setAiQ(e.target.value)} />
+          <button className="btn primary" type="submit" disabled={!aiQ.trim() || aiBusy}>{aiBusy ? 'Thinking…' : 'Ask'}</button>
+        </form>
+        {aiAns && (
+          <div className="sev-info box-sm" style={{ marginTop: 12 }}>
+            <p style={{ margin: 0, whiteSpace: 'pre-wrap' }}>{aiAns}</p>
+          </div>
+        )}
+        <p className="muted" style={{ fontSize: '.76rem', marginTop: 10 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> Powered by a free AI service — answers are general information, not medical advice. For anything serious, see a doctor or pharmacist.</p>
       </Card>
 
       {/* explainers */}
