@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, Newspaper, X, LayoutGrid } from 'lucide-react';
+import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, Newspaper, X, LayoutGrid, Bot } from 'lucide-react';
 import { useStore, setState, mutate, push, cloudUser, localMode, today } from './store';
 import { auth, FB_ENABLED } from './firebase';
 import { signOut } from 'firebase/auth';
@@ -17,8 +17,10 @@ import MenuPage from './pages/MenuPage';
 import FuelPage from './pages/FuelPage';
 import GuidePage from './pages/GuidePage';
 import LearnPage from './pages/LearnPage';
+import AssistantPage from './pages/AssistantPage';
 
 const TABS = [
+  { id: 'assistant', label: 'Assistant', icon: Bot },
   { id: 'home', label: 'Home', icon: Home },
   { id: 'today', label: 'Today', icon: ClipboardCheck },
   { id: 'fuel', label: 'Fuel', icon: Salad },
@@ -32,7 +34,7 @@ const TABS = [
 ];
 
 const GROUPS = [
-  { label: 'Everyday', tabs: ['home', 'today', 'fuel'] },
+  { label: 'Everyday', tabs: ['assistant', 'home', 'today', 'fuel'] },
   { label: 'Check', tabs: ['scan', 'insights', 'learn'] },
   { label: 'Records', tabs: ['docs', 'surgery'] },
   { label: 'Account', tabs: ['menu', 'guide'] },
@@ -54,6 +56,7 @@ export default function App() {
   const go = id => { setTab(id); setMenuOpen(false); };
 
   const pages = {
+    assistant: <AssistantPage go={setTab} />,
     home: <HomePage go={setTab} />,
     today: <TodayPage />,
     docs: <DocsPage />,
