@@ -11,6 +11,7 @@ export default function HomePage({ go }) {
   const urgent = alerts.filter(a => a.sev === 'urgent');
   const warns = alerts.filter(a => a.sev === 'warn');
   const f = allFindings(docs);
+  const conds = [...f.conds, ...(S.conds || []).filter(n => !f.conds.some(c => c.n.toLowerCase() === n.toLowerCase())).map(n => ({ n }))];
   const name = S.user?.name || S.user?.username || 'there';
 
   // today checklist
@@ -30,8 +31,8 @@ export default function HomePage({ go }) {
   const avgMood = arr => arr.length ? arr.reduce((a, j) => a + (j.mood ?? 2), 0) / arr.length : null;
   const painW = avg(week), painP = avg(prevWeek);
   const moodW = avgMood(week), moodP = avgMood(prevWeek);
-  const scansWeek = (S.scans || []).filter(s => s.d >= new Date(Date.now() - 7 * 864e5).toLocaleDateString('en-CA'));
-  const scanTrend = scansWeek.length >= 2 ? scansWeek[scansWeek.length - 1].score - scansWeek[0].score : null;
+  const scored = (S.scans || []).filter(s => s.d >= new Date(Date.now() - 7 * 864e5).toLocaleDateString('en-CA') && typeof s.score === 'number' && !isNaN(s.score));
+  const scanTrend = scored.length >= 2 ? scored[scored.length - 1].score - scored[0].score : null;
   const days = new Set(journal.map(j => j.d));
   let st = 0; { const d = new Date(); if (!days.has(td)) d.setDate(d.getDate() - 1); while (days.has(d.toLocaleDateString('en-CA'))) { st++; d.setDate(d.getDate() - 1); } }
 
@@ -80,13 +81,13 @@ export default function HomePage({ go }) {
       <div className="stat-grid">
         <Stat icon={<FileText size={20} />} value={docs.length} label="documents" />
         <Stat icon={<BellRing size={20} />} value={alerts.length} label="active alerts" />
-        <Stat icon={<HeartPulse size={20} />} value={f.conds.length} label="conditions" />
+        <Stat icon={<HeartPulse size={20} />} value={conds.length} label="conditions" />
         <Stat icon={<Pill size={20} />} value={f.meds.length} label="medicines" />
       </div>
 
-      {f.conds.length > 0 ? (
-        <Card title="What RecoveryOS understands" sub="from your documents — not a diagnosis">
-          <div className="chips">{f.conds.map(c => <Tag key={c.n} tone="ok">{c.n}</Tag>)}{f.meds.map(m => <Tag key={m.n} tone="info">{m.n}</Tag>)}</div>
+      {conds.length > 0 ? (
+        <Card title="What RecoveryOS understands" sub="from your documents & profile — not a diagnosis">
+          <div className="chips">{conds.map(c => <Tag key={c.n} tone="ok">{c.n}</Tag>)}{f.meds.map(m => <Tag key={m.n} tone="info">{m.n}</Tag>)}</div>
         </Card>
       ) : (
         <Card>
