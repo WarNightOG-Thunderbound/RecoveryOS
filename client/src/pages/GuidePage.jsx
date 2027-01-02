@@ -44,7 +44,7 @@ export default function GuidePage() {
     <div className="page">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="page-title">Guide</h1>
-        <p className="page-sub">Everything RecoveryOS can do, in plain words.</p>
+        <p className="page-sub">Everything MaHaHealthHub can do, in plain words.</p>
       </motion.div>
 
       {SECTIONS.map((g, gi) => (
@@ -73,7 +73,7 @@ export default function GuidePage() {
         ))}
       </Card>
 
-      <p className="legal-note" style={{ textAlign: 'center' }}><BookOpen size={13} style={{ verticalAlign: -2 }} /> RecoveryOS — a personal recovery companion. Not a medical device.</p>
+      <p className="legal-note" style={{ textAlign: 'center' }}><BookOpen size={13} style={{ verticalAlign: -2 }} /> MaHaHealthHub — a personal recovery companion. Not a medical device.</p>
     </div>
   );
 }

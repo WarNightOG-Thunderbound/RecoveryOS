@@ -214,7 +214,7 @@ export default function InsightsPage() {
 
       <Card title="Alerts" sub="auto-built from your documents + your own">
         <div className="alert-list">
-          {alerts.length === 0 && <p className="muted">No alerts yet — upload a document and RecoveryOS builds them automatically.</p>}
+          {alerts.length === 0 && <p className="muted">No alerts yet — upload a document and MaHaHealthHub builds them automatically.</p>}
           {alerts.map(a => (
             <div key={a.id} className={'alert-item ' + sevCls[a.sev || 'info']}>
               <div className="alert-ic">{sevIcon[a.sev || 'info']}</div>

@@ -98,7 +98,7 @@ function DocCard({ d }) {
 
             {d.research && Object.keys(d.research).length > 0 && (
               <button className="link-btn" onClick={() => setOpen(o => !o)}>
-                <Sparkles size={14} /> What RecoveryOS found on the web ({Object.keys(d.research).length}) <ExternalLink size={12} />
+                <Sparkles size={14} /> What MaHaHealthHub found on the web ({Object.keys(d.research).length}) <ExternalLink size={12} />
               </button>
             )}
             {open && d.research && (

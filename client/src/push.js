@@ -1,4 +1,4 @@
-// Web Push subscription + sync to the RecoveryOS push worker.
+// Web Push subscription + sync to the MaHaHealthHub push worker.
 // Requires: Firebase Auth (for ID token), Notification permission granted,
 // service worker registered, and a deployed worker URL below.
 import { auth, FB_ENABLED } from './firebase';

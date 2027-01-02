@@ -1,4 +1,4 @@
-/* RecoveryOS unified auth — login.html (body[data-mode="auto"]).
+/* MaHaHealthHub unified auth — login.html (body[data-mode="auto"]).
    Username + password only. If the username exists → sign in.
    If not → register mode (confirm password + optional name + ToS).
    Firebase needs an email — we use a synthetic one: <username>@recoveryos.app */

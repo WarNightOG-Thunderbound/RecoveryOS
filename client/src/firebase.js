@@ -20,4 +20,4 @@ export const FB_ENABLED = !!(firebaseConfig.apiKey && firebaseConfig.databaseURL
 
 // Google OAuth client ID for Drive backup (Google Cloud Console → APIs → Credentials → OAuth client ID, type Web).
 // Leave empty to disable the Drive connect button.
-export const GOOGLE_CLIENT_ID = '';
+export const GOOGLE_CLIENT_ID = '772869074582-1jld4vjk6hbgnr6tc52ve641evm2lcvu.apps.googleusercontent.com';

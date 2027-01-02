@@ -1,6 +1,6 @@
 {
-  "name": "RecoveryOS",
-  "short_name": "RecoveryOS",
+  "name": "MaHaHealthHub",
+  "short_name": "MaHaHealthHub",
   "description": "Personal Recovery Companion \u2014 track recovery after illness, injury or surgery. Not a medical device.",
   "start_url": "/app/",
   "scope": "./",

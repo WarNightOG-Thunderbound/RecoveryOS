@@ -1,4 +1,4 @@
-/* RecoveryOS extra features: medicines lookup, account/backup, settings,
+/* MaHaHealthHub extra features: medicines lookup, account/backup, settings,
    streaks, export/import, PWA install. Loads after index.html's script.
    Uses globals defined there: D, tab, msg, save, esc, card, check, op, lines,
    today, day, stop, render, go, OPS. */
@@ -189,7 +189,7 @@ async function doLookup(i){
 }
 function vDrugs(){
   $('#app').innerHTML = `<h1>Medicines</h1>` +
-  card(`<p>Paste your prescription or discharge summary below — one medicine per line. RecoveryOS fetches the official US label (openFDA / DailyMed / RxNav, free public APIs) and checks for dangerous combinations it knows about.</p>
+  card(`<p>Paste your prescription or discharge summary below — one medicine per line. MaHaHealthHub fetches the official US label (openFDA / DailyMed / RxNav, free public APIs) and checks for dangerous combinations it knows about.</p>
   <p><b>It is not a pharmacist or doctor.</b> It cannot check every interaction, and labels are US data. Always confirm with your surgical team or pharmacist, especially before starting anything new.</p>
   <label>Prescription text or medicine names<textarea id="rxin" rows="5" placeholder="Apixaban 5 mg twice daily&#10;Metformin 500 mg with breakfast&#10;Paracetamol 1 g as needed"></textarea></label>
   <button id="rxadd">Add medicines</button><div id="rxst"></div>`) +
@@ -224,7 +224,7 @@ function vDrugs(){
     const hits = interactions(D.rx);
     $('#rxout').innerHTML = card(hits.length
       ? `<h2>⚠ Possible interactions (${hits.length})</h2>` + hits.map(h => `<p class="dangerbox" style="padding:8px 10px;border-radius:8px;margin:6px 0"><b>${esc(h.pair)}</b><br>${esc(h.t)}</p>`).join('') + `<p><b>Tell your surgical team or pharmacist about all of these before your next dose.</b></p>`
-      : `<h2>No known dangerous combinations detected</h2><p>This only covers the pairs RecoveryOS knows about plus label text mentions. It is not a complete check — your pharmacist can run a full screen.</p>`, hits.length ? 'dangerbox red' : 'okbox ok');
+      : `<h2>No known dangerous combinations detected</h2><p>This only covers the pairs MaHaHealthHub knows about plus label text mentions. It is not a complete check — your pharmacist can run a full screen.</p>`, hits.length ? 'dangerbox red' : 'okbox ok');
     scrollTo(0, document.body.scrollHeight);
   };
 }
@@ -249,14 +249,14 @@ function vAccount(){
     <p><small>Cloud sync stores your check-ins, medicines and settings in Firebase Realtime Database under your account (free Spark tier). Photos stay on this device. Sync runs on demand — tap Save after big changes.</small></p>
     <div id="fbst"></div>`)
   : card(`<h2>Cloud account (optional)</h2>
-    <p>RecoveryOS works fully without an account — everything stays on this device. To sync across devices, create a free Firebase project and paste its config into <code>firebase-config.js</code>, then reload. Steps are in that file's comments.</p>
+    <p>MaHaHealthHub works fully without an account — everything stays on this device. To sync across devices, create a free Firebase project and paste its config into <code>firebase-config.js</code>, then reload. Steps are in that file's comments.</p>
     <p><small>Your data never leaves this phone unless you set up Firebase and tap "Save backup to cloud".</small></p>`)) +
   card(`<h2>Data on this device</h2>
     <p>${D.log.length} check-ins · ${D.ph.length} photos · ${D.rx.length} medicines</p>
     <button id="ex">Download backup (JSON)</button>
     <label>Restore backup<input type="file" id="im" accept="application/json,.json"></label>
     <div id="imst"></div>`) +
-  card(`<h2>Install app</h2><div id="inst"></div><p><small>Installing lets RecoveryOS open full-screen like a native app and enables reminders.</small></p>`);
+  card(`<h2>Install app</h2><div id="inst"></div><p><small>Installing lets MaHaHealthHub open full-screen like a native app and enables reminders.</small></p>`);
   if (cfg && fbInit()) {
     $('#fbout').onclick = () => fbAuth.signOut();
     if (fbUser) {
@@ -280,12 +280,12 @@ function vAccount(){
     const rd = new FileReader();
     rd.onload = () => { try { const d = JSON.parse(rd.result); if (!d || typeof d !== 'object' || !Array.isArray(d.log)) throw 0;
       if (confirm('Replace all data on this device with the backup?')) { Object.assign(D, d); D.rx = D.rx||[]; save(); go('profile'); }
-    } catch(x){ $('#imst').innerHTML = card('That file is not a RecoveryOS backup.','dangerbox red'); } };
+    } catch(x){ $('#imst').innerHTML = card('That file is not a MaHaHealthHub backup.','dangerbox red'); } };
     rd.readAsText(f);
   };
   // install
   const inst = $('#inst');
-  if (window.deferredPrompt) inst.innerHTML = `<button id="doInst">Install RecoveryOS</button>`;
+  if (window.deferredPrompt) inst.innerHTML = `<button id="doInst">Install MaHaHealthHub</button>`;
   else inst.innerHTML = `<p>On Android/Chrome: browser menu → "Install app" or "Add to Home screen".<br>On iPhone/iPad: Share button → "Add to Home Screen".</p>`;
   const di = $('#doInst'); if (di) di.onclick = async () => { window.deferredPrompt.prompt(); const r = await window.deferredPrompt.userChoice; window.deferredPrompt = null; render(); };
 }
@@ -323,7 +323,7 @@ setInterval(() => {
   const [h, m] = s.t.split(':').map(Number);
   if (now.getHours() === h && now.getMinutes() === m && D._reminded !== key) {
     D._reminded = key; save();
-    try { new Notification('RecoveryOS', { body: 'Time for your daily check-in.', icon: 'icon.svg' }); } catch(e){}
+    try { new Notification('MaHaHealthHub', { body: 'Time for your daily check-in.', icon: 'icon.svg' }); } catch(e){}
   }
 }, 30000);
 

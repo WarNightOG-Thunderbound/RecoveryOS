@@ -16,7 +16,7 @@ export const AI_PROVIDERS = [
   { id: 'mistral', name: 'Mistral', endpoint: 'https://api.mistral.ai/v1/chat/completions', model: 'mistral-small-latest', key: true, signup: 'https://console.mistral.ai/', note: 'Free experiment tier' },
   { id: 'nvidia', name: 'NVIDIA NIM', endpoint: 'https://integrate.api.nvidia.com/v1/chat/completions', model: 'meta/llama-3.3-70b-instruct', key: true, signup: 'https://build.nvidia.com/', note: 'Free dev keys' },
   // hosted gateway — our Cloudflare Worker pool, no key needed (used before built-in fallback)
-  { id: 'gateway', name: 'RecoveryOS AI (hosted)', endpoint: 'https://recoveryos-ai.warnightog-thunderbound.workers.dev/v1/chat/completions', model: 'auto', key: false, signup: '', note: 'Hosted pool — works with zero setup', vision: true },
+  { id: 'gateway', name: 'MaHaHealthHub AI (hosted)', endpoint: 'https://recoveryos-ai.warnightog-thunderbound.workers.dev/v1/chat/completions', model: 'auto', key: false, signup: '', note: 'Hosted pool — works with zero setup', vision: true },
   // built-in fallback — no key needed
   { id: 'pollinations', name: 'Pollinations (built-in)', endpoint: 'https://text.pollinations.ai/openai', model: 'openai', key: false, signup: '', note: 'Default free fallback — no setup needed' },
 ];

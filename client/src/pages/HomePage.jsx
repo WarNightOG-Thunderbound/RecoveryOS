@@ -86,14 +86,14 @@ export default function HomePage({ go }) {
       </div>
 
       {conds.length > 0 ? (
-        <Card title="What RecoveryOS understands" sub="from your documents & profile — not a diagnosis">
+        <Card title="What MaHaHealthHub understands" sub="from your documents & profile — not a diagnosis">
           <div className="chips">{conds.map(c => <Tag key={c.n} tone="ok">{c.n}</Tag>)}{f.meds.map(m => <Tag key={m.n} tone="info">{m.n}</Tag>)}</div>
         </Card>
       ) : (
         <Card>
           <div className="cta-box">
             <Sparkles className="cta-ic" />
-            <div><b>Get started</b><p>Upload a discharge summary, prescription or record from any illness, injury or surgery. RecoveryOS reads it and builds your recovery plan automatically.</p></div>
+            <div><b>Get started</b><p>Upload a discharge summary, prescription or record from any illness, injury or surgery. MaHaHealthHub reads it and builds your recovery plan automatically.</p></div>
             <button className="btn" onClick={() => go('docs')}>Upload <ArrowRight size={16} /></button>
           </div>
         </Card>
@@ -115,7 +115,7 @@ export default function HomePage({ go }) {
         </div>
       </Card>
 
-      <p className="legal-note">RecoveryOS is a document organiser and reminder tool — not a medical device. In an emergency call your local emergency number. <a href="/legal.html">Terms &amp; Privacy</a></p>
+      <p className="legal-note">MaHaHealthHub is a document organiser and reminder tool — not a medical device. In an emergency call your local emergency number. <a href="/legal.html">Terms &amp; Privacy</a></p>
     </div>
   );
 }

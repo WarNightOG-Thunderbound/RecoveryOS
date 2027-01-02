@@ -13,7 +13,7 @@ function Splash() {
     <div className="splash">
       <div className="splash-logo">RO</div>
       <div className="splash-bar"><i /></div>
-      <small>RecoveryOS</small>
+      <small>MaHaHealthHub</small>
     </div>
   );
 }
@@ -43,7 +43,7 @@ function Gate() {
         try {
           const remote = await checkRemoteBackup();
           if (remote && remote.ts && remote.ts > (getState()._cts || 0) + 30000) {
-            if (confirm('Found a newer RecoveryOS backup in your Google Drive (' + new Date(remote.ts).toLocaleString() + '). Restore it to this device?')) await restoreBackup();
+            if (confirm('Found a newer MaHaHealthHub backup in your Google Drive (' + new Date(remote.ts).toLocaleString() + '). Restore it to this device?')) await restoreBackup();
           }
         } catch (e) {}
       });
@@ -61,13 +61,13 @@ setInterval(() => {
   const now = new Date(), key = now.toLocaleDateString('en-CA') + now.getHours() + ':' + now.getMinutes();
   if (now.getHours() === 9 && now.getMinutes() === 0 && !S._reminded && (S.docs || []).length) {
     S._reminded = key; localStorage.setItem('on1', JSON.stringify(S));
-    try { new Notification('RecoveryOS', { body: 'How are you feeling today? Open Insights for a quick check.', icon: '/icon.svg' }); } catch (e) {}
+    try { new Notification('MaHaHealthHub', { body: 'How are you feeling today? Open Insights for a quick check.', icon: '/icon.svg' }); } catch (e) {}
   }
   for (const a of S.alerts || []) if (a.on !== false && a.time) {
     const [h, m] = a.time.split(':').map(Number);
     if (now.getHours() === h && now.getMinutes() === m && a._last !== key) {
       a._last = key; localStorage.setItem('on1', JSON.stringify(S));
-      try { new Notification('RecoveryOS alert: ' + a.label, { body: a.text.slice(0, 140), icon: '/icon.svg' }); } catch (e) {}
+      try { new Notification('MaHaHealthHub alert: ' + a.label, { body: a.text.slice(0, 140), icon: '/icon.svg' }); } catch (e) {}
     }
   }
   // keep the push worker's schedule in sync when alert times change

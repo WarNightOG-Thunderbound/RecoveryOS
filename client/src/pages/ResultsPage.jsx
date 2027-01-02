@@ -66,7 +66,7 @@ export default function ResultsPage() {
     <div className="page">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="page-title">Results</h1>
-        <p className="page-sub">Everything RecoveryOS has recorded for you — your streaks, your data, your files.</p>
+        <p className="page-sub">Everything MaHaHealthHub has recorded for you — your streaks, your data, your files.</p>
       </motion.div>
 
       {/* streaks */}
@@ -104,7 +104,7 @@ export default function ResultsPage() {
           </div>
           <div className="alert-item">
             <Cloud size={16} className="alert-ic" />
-            <div className="alert-body"><b>Firebase — only if you log in</b><small>Signed-in data syncs to your private node at users/{'{uid}'}/orangnight in the RecoveryOS Firebase project. Other users cannot read it (security rules enforce this).</small></div>
+            <div className="alert-body"><b>Firebase — only if you log in</b><small>Signed-in data syncs to your private node at users/{'{uid}'}/orangnight in the MaHaHealthHub Firebase project. Other users cannot read it (security rules enforce this).</small></div>
           </div>
           <div className="alert-item">
             <Eye size={16} className="alert-ic" />
@@ -112,7 +112,7 @@ export default function ResultsPage() {
           </div>
           <div className="alert-item">
             <ShieldCheck size={16} className="alert-ic" />
-            <div className="alert-body"><b>Nothing is "diagnosed" or sold</b><small>RecoveryOS stores your inputs and shows them back to you — it does not diagnose conditions, does not share data with third parties, and does not monetise your information.</small></div>
+            <div className="alert-body"><b>Nothing is "diagnosed" or sold</b><small>MaHaHealthHub stores your inputs and shows them back to you — it does not diagnose conditions, does not share data with third parties, and does not monetise your information.</small></div>
           </div>
         </div>
       </Card>

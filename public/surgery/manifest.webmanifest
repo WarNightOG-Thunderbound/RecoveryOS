@@ -1,6 +1,6 @@
 {
-  "name": "RecoveryOS",
-  "short_name": "RecoveryOS",
+  "name": "MaHaHealthHub",
+  "short_name": "MaHaHealthHub",
   "description": "Personal health document analyst — alerts, timings and guidance. Not a medical device.",
   "start_url": "./app.html",
   "scope": "./",

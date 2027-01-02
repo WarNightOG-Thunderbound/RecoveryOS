@@ -1,24 +1,24 @@
-<!doctype html><html lang="en"><head><meta charset="utf-8"><title>RecoveryOS — Get the app</title>
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>MaHaHealthHub — Get the app</title>
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="stylesheet" href="site.css"></head><body class="legal"><main>
-<h1>Get RecoveryOS</h1>
+<h1>Get MaHaHealthHub</h1>
 <p class="muted" style="margin-top:-8px">Install it like a native app — fullscreen, on your home screen, with real notifications. Free, no app store needed.</p>
 
 <div class="c"><h2>Android</h2>
 <p><b>Automatic (recommended):</b> open the app in Chrome, then tap the <b>Install</b> button below — your browser will offer to install it directly.</p>
-<button class="btn" id="installBtn" style="display:none">Install RecoveryOS</button>
+<button class="btn" id="installBtn" style="display:none">Install MaHaHealthHub</button>
 <p id="installHint" class="muted" style="font-size:.85rem">If the button doesn't appear, use the manual steps:</p>
 <ol>
 <li>Open <a href="/app/">orangnight.web.app/app/</a> in <b>Chrome</b>.</li>
 <li>Tap the <b>⋮ menu</b> (top right) → <b>"Add to Home screen"</b> or <b>"Install app"</b>.</li>
-<li>Tap <b>Install</b>. RecoveryOS now sits on your home screen like a normal app — opens fullscreen, supports push notifications.</li>
+<li>Tap <b>Install</b>. MaHaHealthHub now sits on your home screen like a normal app — opens fullscreen, supports push notifications.</li>
 </ol>
 <p class="muted" style="font-size:.85rem">Tip: after installing, open it from the home-screen icon (not the browser tab) — that's what enables notifications on Android.</p></div>
 
 <div class="c"><h2>Windows</h2>
 <p>Two ways — pick either:</p>
-<p><b>Option A — browser install (easiest):</b> open <a href="/app/">orangnight.web.app/app/</a> in <b>Chrome or Edge</b>, click the <b>install icon</b> (a monitor with a down-arrow) in the address bar, or menu → <b>"Install RecoveryOS…"</b>. It gets its own window and Start-menu entry.</p>
-<p><b>Option B — desktop shortcut file:</b> download this tiny installer, run it once — it creates a <b>RecoveryOS</b> shortcut on your desktop that opens the app directly.</p>
+<p><b>Option A — browser install (easiest):</b> open <a href="/app/">orangnight.web.app/app/</a> in <b>Chrome or Edge</b>, click the <b>install icon</b> (a monitor with a down-arrow) in the address bar, or menu → <b>"Install MaHaHealthHub…"</b>. It gets its own window and Start-menu entry.</p>
+<p><b>Option B — desktop shortcut file:</b> download this tiny installer, run it once — it creates a <b>MaHaHealthHub</b> shortcut on your desktop that opens the app directly.</p>
 <button class="btn" id="batBtn">Download Windows shortcut (.bat)</button>
 <p class="muted" style="font-size:.85rem">The .bat is a plain text script — it only creates a shortcut to the website. Windows SmartScreen may warn once; click "More info → Run anyway" if it does.</p></div>
 
@@ -28,15 +28,15 @@
 <li>Open <a href="/app/">orangnight.web.app/app/</a> in <b>Safari</b> (must be Safari, not Chrome).</li>
 <li>Tap the <b>Share</b> button (square with up-arrow) at the bottom.</li>
 <li>Scroll down and tap <b>"Add to Home Screen"</b> → <b>Add</b> (top right).</li>
-<li>Open RecoveryOS from the new home-screen icon. iOS 16.4+ then supports notifications for installed web apps.</li>
+<li>Open MaHaHealthHub from the new home-screen icon. iOS 16.4+ then supports notifications for installed web apps.</li>
 </ol>
-<p class="muted" style="font-size:.85rem">After installing, go to Settings → Notifications → RecoveryOS and allow notifications for reminders to work.</p></div>
+<p class="muted" style="font-size:.85rem">After installing, go to Settings → Notifications → MaHaHealthHub and allow notifications for reminders to work.</p></div>
 
 <div class="c"><h2>Mac / Linux</h2>
 <p>Open <a href="/app/">orangnight.web.app/app/</a> in Chrome or Edge and use the same <b>install icon</b> in the address bar — it installs as a standalone app window. Firefox users can bookmark it; notifications work in Firefox too.</p></div>
 
 <div class="c"><h2>Just want the website?</h2>
-<p><a class="btn" href="/app/" style="display:inline-block;text-decoration:none">Open RecoveryOS now →</a></p>
+<p><a class="btn" href="/app/" style="display:inline-block;text-decoration:none">Open MaHaHealthHub now →</a></p>
 <p class="muted" style="font-size:.85rem">Everything works in the browser without installing — installing only adds fullscreen mode, home-screen icon and reliable notifications.</p></div>
 
 <p style="text-align:center;margin-top:20px"><a href="index.html">← Home</a> · <a href="legal.html">Terms &amp; Privacy</a> · <a href="docs.html">Documentation</a></p>
@@ -48,9 +48,9 @@ window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); deferr
 document.getElementById('installBtn').addEventListener('click', async () => { if (deferred) { deferred.prompt(); await deferred.userChoice; deferred = null; document.getElementById('installBtn').style.display = 'none'; document.getElementById('installHint').style.display = ''; } });
 // Windows: generate a .bat that creates a desktop shortcut
 document.getElementById('batBtn').addEventListener('click', () => {
-  const bat = '@echo off\r\npowershell -NoProfile -Command "$ws=New-Object -ComObject WScript.Shell;$s=$ws.CreateShortcut([IO.Path]::Combine($env:USERPROFILE,\'Desktop\',\'RecoveryOS.lnk\'));$s.TargetPath=\'https://orangnight.web.app/app/\';$s.Description=\'RecoveryOS - personal recovery companion\';$s.Save()"\r\necho RecoveryOS shortcut created on your Desktop.\r\npause\r\n';
+  const bat = '@echo off\r\npowershell -NoProfile -Command "$ws=New-Object -ComObject WScript.Shell;$s=$ws.CreateShortcut([IO.Path]::Combine($env:USERPROFILE,\'Desktop\',\'MaHaHealthHub.lnk\'));$s.TargetPath=\'https://orangnight.web.app/app/\';$s.Description=\'MaHaHealthHub - personal recovery companion\';$s.Save()"\r\necho MaHaHealthHub shortcut created on your Desktop.\r\npause\r\n';
   const b = new Blob([bat], { type: 'application/octet-stream' });
-  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'RecoveryOS-Windows-Shortcut.bat'; a.click(); URL.revokeObjectURL(a.href);
+  const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = 'MaHaHealthHub-Windows-Shortcut.bat'; a.click(); URL.revokeObjectURL(a.href);
 });
 </script>
 </body></html>
