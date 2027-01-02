@@ -8,7 +8,7 @@
     },
     "usernames": {
       "$uname": {
-        ".read": "auth != null",
+        ".read": true,
         ".write": "auth != null && !data.exists()"
       }
     },
