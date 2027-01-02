@@ -5,7 +5,7 @@ import App from './App';
 import { auth, FB_ENABLED } from './firebase';
 import { bindUser, localMode, getState } from './store';
 import { ensurePush, syncPush } from './push';
-import { initDrive, autoBackupTick, driveConnected, checkRemoteBackup, restoreBackup } from './drive';
+import { initDrive, autoBackupTick, driveConnected, checkRemoteBackup, restoreBackup, warmDrive } from './drive';
 import './styles.css';
 
 function Splash() {
@@ -81,7 +81,17 @@ setInterval(() => {
 // auto-backup to Google Drive every 60s when connected and data changed
 setInterval(() => { autoBackupTick().catch(() => {}); }, 60000);
 
-// PWA
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
+// PWA — root SW only; drop the legacy /app/sw.js if an old install left it registered
+if ('serviceWorker' in navigator) {
+  addEventListener('load', () => {
+    navigator.serviceWorker.getRegistrations().then(rs => rs.forEach(r => {
+      const urls = [r.active, r.installing, r.waiting].filter(Boolean).map(x => x.scriptURL);
+      if (urls.length && !urls.includes(location.origin + '/sw.js')) r.unregister();
+    })).catch(() => {});
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+// warm the Google Identity script so the Drive consent popup stays inside the click gesture
+addEventListener('load', () => warmDrive());
 
 createRoot(document.getElementById('root')).render(<Gate />);

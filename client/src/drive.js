@@ -70,10 +70,12 @@ function backupPayload() {
   return JSON.stringify({ app: 'recoveryos', v: 1, ts: Date.now(), email: driveEmail, data });
 }
 
+export function warmDrive() { return driveReady() ? loadGIS().catch(() => {}) : Promise.resolve(); }
+
 export async function connectDrive() {
   if (!driveReady()) throw new Error('Drive backup is not configured yet — the developer needs to add a Google OAuth client ID.');
   await loadGIS();
-  await getToken('');
+  await getToken('select_account');
   // fetch user email via tokeninfo (free, no extra scope needed)
   try {
     const ti = await (await fetch('https://oauth2.googleapis.com/tokeninfo?access_token=' + accessToken)).json();
