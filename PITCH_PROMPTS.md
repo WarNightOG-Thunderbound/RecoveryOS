@@ -1,120 +1,94 @@
-# RecoveryOS — 21 AI Video Prompts (3:30 pitch, ~10s each)
+# RecoveryOS — 21 Detailed Video Prompts (3:30 pitch)
 
-**Style anchor — paste this at the start of EVERY prompt:**
-> Style: premium health-tech product launch video, dark navy background, glowing teal/cyan accents, Apple Vision Pro-style glassmorphism UI, smooth 60fps motion graphics, fast-paced kinetic transitions, shallow depth of field, cinematic lighting, no watermark, no real people's faces.
+**How to use:** Each prompt is self-contained — Flow/Veo does NOT remember previous generations, so every prompt repeats the full style. Paste the whole block. Upload your UI screenshot as the start frame if the prompt says "with UI screenshot" — the prompts are also written to work WITHOUT one (they describe abstract glass UI panels), so a screenshot just makes it more accurate.
 
-**Workflow per shot:** upload your UI screenshot as the start frame / reference image, paste the prompt, generate, keep the best take. Each clip = ~10 seconds. Text overlays below are suggested — keep them short (2–5 words) since you'll voice over.
+**Global style DNA (woven into every prompt):** premium health-tech launch film, dark navy/near-black background (#0a0f1e), glowing teal-cyan accent light, frosted-glass UI panels with soft inner glow, cinematic volumetric lighting, 60fps buttery motion, fast-paced but smooth — snap easing, no jitter, shallow depth of field, film grain subtle, Apple Vision Pro keynote meets medical-device commercial. NO real human faces, NO watermark, NO text artifacts (we add typography in edit).
 
-**Global rules for judging coverage:**
-- Shots 1–3 = hook + problem (health impact, evidence)
-- Shots 4–9 = working demo (execution)
-- Shots 10–14 = unique features (originality)
-- Shots 15–17 = AI assistant + surgery + learn/myth-busting (track fit: detection/prevention + health education)
-- Shots 18–20 = handwriting AI, architecture, privacy (evidence + feasibility)
-- Shot 21 = close
+**Aspect:** 16:9, 8–10 seconds per clip.
 
 ---
 
 ## ACT 1 — HOOK & PROBLEM (0:00–0:30)
 
-**1. [0:00–0:10] The discharge paper storm**
-> [STYLE] A towering stack of medical papers and discharge summaries bursts into the frame in slow motion, papers scattering and floating in dark space. Camera pushes through the pile. Papers glow and begin dissolving into light particles. Kinetic text slams in word by word: "DISCHARGE DAY." Then a hard cut to black.
-> Screenshot: none needed (or Home dashboard as final frame).
+### 1. The discharge paper storm [0:00–0:10]
+Cinematic slow-motion shot: a tall unstable stack of white medical papers, discharge summaries and prescription pads teeters and bursts apart, sheets scattering and floating weightlessly in dark navy space, edges catching teal rim light. Camera pushes forward through the swirling papers as they begin dissolving into glowing particles that drift toward camera. At the center, one page glows intensely then the whole frame cuts to black with a subtle shockwave pulse. Moody, tense, premium. 16:9.
 
-**2. [0:10–0:20] The silent gap**
-> [STYLE] Split-screen motion graphic: left side shows a calendar flipping weeks rapidly with a hospital bed icon; right side shows warning icons (infection, blood clot, medication error) pulsing red in the gap between appointments. Stats counter animates upward: "30 days. 0 check-ins." Bold text: "Problems develop silently."
-> Screenshot: Today page check-in card as background element.
+### 2. The silent gap [0:10–0:20]
+Clean isometric 3D motion-graphics composition on dark navy: a glowing hospital bed icon on the left, a calendar on the right flipping through weeks at accelerating speed, leaving an empty glowing gap between them. Inside the gap, three warning icons — a bacteria glyph, a blood-clot glyph, a pill-bottle glyph — pulse menacingly red. A vertical gap meter fills with red light. Minimal geometric style, soft neon glow, smooth camera drift. 16:9.
 
-**3. [0:20–0:30] The loop**
-> [STYLE] Clean isometric motion-graphics diagram: four glowing nodes — DETECT → PREVENT → TRACK → ACT — connected by animated light pulses flowing in a loop. Camera orbits slowly. Nodes light up one by one in sequence. Text: "One app. The whole recovery loop." Logo placeholder center.
+### 3. The loop diagram [0:20–0:30]
+Minimal isometric motion graphics: four rounded glass nodes arranged in a circle on dark background, labeled DETECT, PREVENT, TRACK, ACT. Animated light pulses travel along the connecting ring, each node igniting teal as the pulse reaches it, cycling continuously. Camera slowly orbits 15 degrees. Center: a small glowing app-icon hexagon. Premium keynote-diagram aesthetic, ultra clean, subtle depth. 16:9.
 
-## ACT 2 — THE MAGIC: UPLOAD → AUTOMATIC PLAN (0:30–1:10)
+## ACT 2 — UPLOAD → AUTOMATIC PLAN (0:30–1:10)
 
-**4. [0:30–0:40] Document upload**
-> [STYLE] Phone mockup floats in dark space, screen shows Documents page. A discharge summary PDF flies into the upload zone in slow motion with a satisfying glow. Progress ring animates: "Extracting text… Researching…" Text overlay: "One upload. Zero typing."
-> Screenshot: Documents page upload screen.
+### 4. Document upload [0:30–0:40]
+A sleek smartphone mockup floats at slight angle in dark space, screen showing a frosted-glass "Documents" interface with an upload zone. A glowing PDF document flies in from off-screen, hovers over the upload area, then is absorbed with a teal flash. A circular progress ring animates around a document icon: "Extracting text…" then "Analysing…". Soft particles trail the document. Smooth ease-out motion, premium product-film feel. WITH UI SCREENSHOT as phone screen reference.
 
-**5. [0:40–0:50] AI reads it**
-> [STYLE] Extreme close-up of the document text on screen; individual words highlight and lift off as glowing tokens, flowing into three cards that snap into place: CONDITIONS, MEDICATIONS, WARNING SIGNS. Each card flips like a trading card. Fast, snappy easing. Text: "Reads it. Understands it."
-> Screenshot: document analysis results with findings.
+### 5. Words become structure [0:40–0:50]
+Extreme close-up of a glowing document page floating in dark space. Individual words highlight one by one in teal, lift off the page as luminous tokens, and fly into three frosted-glass cards that snap into formation: "CONDITIONS", "MEDICATIONS", "WARNING SIGNS". Each card does a satisfying 3D flip as it lands. Fast staggered timing, crisp motion blur on fast moves, buttery deceleration. 16:9.
 
-**6. [0:50–1:00] Auto-built plan**
-> [STYLE] Camera pulls back to reveal a full dashboard assembling itself — alert cards, diet plan, medication schedule — pieces sliding in from edges with spring physics, like a control room powering up. Confetti-like data particles. Text: "Your recovery plan builds itself."
-> Screenshot: Home/Today dashboard fully populated.
+### 6. Dashboard assembles itself [0:50–1:00]
+Camera pulls back and up to reveal a full control-room style dashboard assembling in dark space: alert cards, a diet-plan panel, a medication schedule grid — glass panels sliding in from all edges with spring physics, docking into a clean grid, each emitting a soft teal glow on arrival. Tiny data particles rain gently downward. Final frame: complete glowing dashboard, symmetrical, cinematic wide shot. WITH UI SCREENSHOT of dashboard as final composition reference.
 
-**7. [1:00–1:10] Today check-in**
-> [STYLE] Macro shots of a thumb tapping through daily check-in sliders — pain, mood, sleep — each tap triggers a satisfying ripple and number tween. Timelapse feel: seven days of check-ins stack into a weekly trend graph drawing itself. Text: "60 seconds a day."
-> Screenshot: Today page check-in UI.
+### 7. Daily check-in [1:00–1:10]
+Macro close-up sequence: a thumb taps glowing slider controls on a phone screen — pain scale, mood selector, sleep hours — each tap triggers a teal ripple and a number that tweens smoothly. Time-lapse feel: the taps accelerate, seven daily entries stack into a weekly trend line that draws itself left to right across a mini chart, ending with a green upward tick. Intimate, tactile, satisfying haptics-like motion. WITH UI SCREENSHOT.
 
 ## ACT 3 — DAILY TOOLS (1:10–1:50)
 
-**8. [1:10–1:20] Medications + real push**
-> [STYLE] Medication cards with tap-to-take buttons; a finger taps "Taken" and a checkmark bursts. Cut to a phone notification banner dropping from top: "Time for Metformin" with app icon. Behind it, subtle server/worker node graphic pulses — hint of backend. Text: "Real push reminders. Even closed."
-> Screenshot: Today meds section + notification banner mock.
+### 8. Meds + push reminder [1:10–1:20]
+Close-up of medication cards on a dark interface; a finger taps a "Taken" button and a teal checkmark bursts outward like a firework. Hard cut to a phone notification banner dropping smoothly from the top of frame — "Time for your medication" with app icon — banner glows then dismisses upward. Behind everything, a faint server-node diagram pulses with light, hinting at cloud backend. Quick, punchy cuts, energetic pacing. WITH UI SCREENSHOT + notification mock.
 
-**9. [1:20–1:30] Vitals that warn**
-> [STYLE] Blood pressure numbers type in; the systolic value spikes into red zone and the whole card pulses warning-red with an alert triangle. Camera shakes subtly once. Quick cut to green "all clear" state. Text: "Dangerous readings flag instantly."
-> Screenshot: vitals entry/flag UI (or Insights alerts).
+### 9. Vitals warning [1:20–1:30]
+Blood-pressure numbers type onto a glass card, digits glowing white. The systolic number spikes upward into the red zone; the entire card edge pulses warning-red, an alert triangle icon rotates in with a sharp elastic snap, subtle camera shake once. Beat of tension, then a smooth transition where the card settles back to calm green "all clear" state. Tense-to-relief arc in 10 seconds. WITH UI SCREENSHOT.
 
-**10. [1:30–1:40] Insights: symptoms + interactions**
-> [STYLE] Split motion graphic: left — typed symptoms "chest pain, dizziness" morph into a triage card with severity gauge; right — two pill icons collide and a red warning shield pops between them. Fast whip-pan transition. Text: "Symptom checker. Interaction alerts."
-> Screenshot: Insights page symptom checker + interaction checker.
+### 10. Insights: symptoms + interactions [1:30–1:40]
+Fast whip-pan transition into split composition: LEFT — typed words "chest pain, dizziness" float and morph into a triage card with a severity gauge needle swinging to "call doctor". RIGHT — two glowing pill capsules collide mid-air and a red warning shield erupts between them with a shockwave ring. Both sides run simultaneously, high energy, motion blur on transitions. Bold, clinical, urgent. WITH UI SCREENSHOT.
 
-**11. [1:40–1:50] Medicine label AI**
-> [STYLE] Hand holding a pill strip toward camera; photo snaps with shutter flash; OCR text lines materialize letter by letter; then an "AI report" card slides up with structured info — name, purpose, cautions. Glassmorphism card with teal glow. Text: "Photograph the strip. Get the report."
-> Screenshot: Insights medicine scanner result.
+### 11. Medicine label AI [1:40–1:50]
+A hand holds a pill strip up to camera; shutter flash, photo freezes into a glowing frame. OCR text lines materialize letter-by-letter in teal monospace. Then a frosted-glass "AI report" card slides up from bottom — medicine name, purpose icons, caution badges — each element stagger-fading in. Card has subtle teal edge glow. Documentary-product hybrid feel, shallow depth of field. WITH UI SCREENSHOT.
 
 ## ACT 4 — BIOMETRIC SCANS (1:50–2:30)
 
-**12. [1:50–2:00] Face wellness scan**
-> [STYLE] Face-shaped scanning frame locks on (use silhouette, not real face); facial landmark dots animate across eyes, lips, cheeks; under-eye region highlights; a wellness score counts up to a number with spring easing. Dark clinical aesthetic. Text: "Face wellness scan. On-device."
-> Screenshot: Scan page face scan result card.
+### 12. Face wellness scan [1:50–2:00]
+Dark clinical aesthetic: a face-shaped scanning frame with corner brackets locks onto center (abstract silhouette outline, no real face). Facial landmark dots animate sequentially across eyes, lips, cheeks like a constellation connecting. The under-eye region highlights in soft amber, blemish zones pulse red briefly. A wellness score counts up rapidly with spring easing and settles. Cool blue-teal scan lines sweep vertically. Precise, medical, futuristic. WITH UI SCREENSHOT.
 
-**13. [2:00–2:10] Heart rate from face**
-> [STYLE] Same face silhouette; green waveform line draws itself across the frame — ECG-style pulse trace animating in real time; BPM number counts up and locks: "72 BPM" with a heartbeat pulse ring. Particle heartbeat ripples. This is the crowd-pleaser shot — make it smooth and satisfying. Text: "Heart rate from a selfie. No wearable."
-> Screenshot: heart rate result card (or animate pure graphic).
+### 13. Heart rate from face — HERO SHOT [2:00–2:10]
+Same dark clinical setup: face silhouette inside scanning frame. A luminous green ECG pulse waveform draws itself left-to-right across the lower third in real time, perfectly synced heartbeat spikes. Center: BPM number counts up fast — 58…64…71 — and locks with a satisfying elastic overshoot: "72 BPM". Expanding heartbeat rings pulse outward from the number like sonar. Particles drift upward. This is the money shot — smooth, hypnotic, premium. Pure motion graphics, no screenshot needed.
 
-**14. [2:10–2:20] Psych screeners → one profile**
-> [STYLE] Six questionnaire cards fan out, each flipping to reveal a score gauge; gauges feed into one master "Psychological profile" dashboard with domain bars filling left to right. Smooth staggered animation. Text: "6 validated screeners. One profile."
-> Screenshot: psychological profile card with domain bars.
+### 14. Psych profile assembly [2:10–2:20]
+Six small questionnaire cards fan out in an arc on dark background, each flipping 180° to reveal a colored score gauge. The gauges' light beams converge into one central "Psychological profile" dashboard; domain bars (mood, anxiety, stress, attention) fill left-to-right in staggered waves, teal-to-violet gradient. Final pull-back shows complete profile card glowing. Organised, clinical, satisfying assembly. WITH UI SCREENSHOT.
 
 ## ACT 5 — FUEL & ASSISTANT (2:20–2:50)
 
-**15. [2:20–2:30] Photo food scan**
-> [STYLE] Top-down shot of a plate of food; scanning laser line sweeps across it; nutrition data cards pop up around the plate — calories, sugar, salt — then a big rating badge slams in "78/100 FOR YOU" with color shift green→amber. Two buttons glow: "I ate this" / "Leave it". Text: "Snap it. Rated for YOUR conditions."
-> Screenshot: Fuel page food card with rating.
+### 15. Photo food scan [2:20–2:30]
+Top-down cinematic shot of a plate of food on dark slate; a scanning laser line sweeps across the plate leaving a glowing teal grid. Nutrition data cards orbit into place around the plate — calories, sugar, salt, protein — values counting up. A large rating badge slams into center with impact shake: "78/100 FOR YOU", ring color shifting amber→green. Two pill buttons glow at bottom: "I ate this" / "Leave it". Playful but premium, like a flagship phone commercial. WITH UI SCREENSHOT or food photo.
 
-**16. [2:30–2:40] The AI assistant**
-> [STYLE] Chat interface in dark glass; user message types: "Add Metformin 500mg twice daily"; AI reply bubble forms; behind the chat, the Today meds list updates in real time — a new med card slides in. Then quick cuts: "remind me to check in", "log my check-in" — each command visibly executes somewhere in the UI. Text: "One chat box runs the whole app."
-> Screenshot: Assistant chat + Today page reacting.
+### 16. The AI assistant [2:30–2:40]
+Frosted-glass chat interface floats in dark space; a user message types itself: "Add Metformin 500mg twice daily". AI reply bubble materializes word by word. Camera pulls back to reveal the Today-page medication list behind the chat — a new medication card slides into the schedule in real time, synced. Quick montage cuts: "remind me to check in" → notification schedules; "log my check-in" → slider fills. Energy builds, culminating in all UI elements glowing simultaneously. WITH UI SCREENSHOT.
 
-**17. [2:40–2:50] Surgery tracker**
-> [STYLE] Post-op dashboard: day counter ticks up; daily check-in produces a verdict stamp that slams onto the screen — "OK" green, then "CALL YOUR TEAM" amber, then "EMERGENCY" red flash — rapid sequence showing all three states. Wound photo thumbnails compare side-by-side with diff highlights. Text: "Post-op? Daily verdicts. Wound tracking."
-> Screenshot: Surgery tracker page.
+### 17. Surgery tracker [2:40–2:50]
+Post-op dashboard in dark medical style: a day counter ticks upward slowly. A daily check-in produces a verdict stamp that SLAMS onto screen with screen-shake and ink-splash effect — first "OK" green, whip-cut to "CALL YOUR TEAM" amber, whip-cut to "EMERGENCY" red flash. Then two wound-photo thumbnails slide side by side; a diff-highlight overlay reveals swelling/redness changes between them. Tense, dramatic, life-or-death stakes feeling. WITH UI SCREENSHOT.
 
-## ACT 6 — TRACK FIT + CLOSING (2:50–3:30)
+## ACT 6 — TRACK FIT + CLOSE (2:50–3:30)
 
-**18. [2:50–3:00] Learn tab — education + myth busting**
-> [STYLE] News feed cards scroll like a premium news app; then a myth card flips — "Vaccines cause autism" — and a big red MYTH stamp slams across it, shattering into particles, revealing the fact underneath. Satisfying destruction effect. Text: "News. Myths busted. Health literacy."
-> Screenshot: Learn page myth checker result.
+### 18. Learn tab — myth busting [2:50–3:00]
+Premium news-feed cards scroll smoothly upward like a high-end magazine app — health headlines with images. One myth card stops scrolling and flips toward camera: bold claim text. A giant red "MYTH" stamp SLAMS down with camera shake and the card shatters into glass particles, revealing the corrected fact card underneath glowing teal. Satisfying destruction, crisp impact frame. Educational, empowering tone. WITH UI SCREENSHOT.
 
-**19. [3:00–3:10] Handwriting AI**
-> [STYLE] Doctor's handwritten prescription photo; the scribbles glow and reorganize into clean typed text lines — transformation effect like deciphering a secret code; medication names highlight and drop into a schedule. This is your "wow, it reads handwriting" shot. Text: "Even doctor's handwriting."
-> Screenshot: Documents page with prescription analysis.
+### 19. Handwriting deciphered [3:00–3:10]
+Close-up of a doctor's handwritten prescription — messy cursive glowing faintly. The handwriting scribbles reorganize and crystallize into clean typed text lines, letter by letter, like a cipher decoding. Medication names highlight and lift off, dropping into a neat schedule grid below. Transformation from chaos to order. Wonder and relief mood. WITH prescription photo/screenshot.
 
-**20. [3:10–3:20] Architecture + privacy**
-> [STYLE] Clean technical diagram animating together: phone icon → "ON-DEVICE AI" shield (face scan, OCR, food detection icons orbiting inside a lock) → cloud node "AI GATEWAY" → provider icons (Groq, Gemini) with failover arrows; BYOK key icon slides in. Everything in a glass panel. Text: "Private by design. Free to run."
-> Screenshot: Menu AI settings / architecture-style graphic.
+### 20. Architecture + privacy [3:10–3:20]
+Clean technical blueprint animation assembling in dark space: a smartphone icon at left labeled "ON-DEVICE AI" — orbiting icons of face scan, document OCR, food detection inside a glowing shield/lock. A light beam travels right to a cloud node "AI GATEWAY", which fans out to provider nodes with animated failover arrows cycling. A key icon slides in labeled "BYOK". Everything builds as frosted-glass diagram panels with thin teal connection lines. Precise, engineered, trustworthy. 16:9.
 
-**21. [3:20–3:30] Close**
-> [STYLE] All app screens collapse into a single glowing app icon in center frame; icon pulses once; kinetic text assembles: "RecoveryOS" then subtitle "Detect. Prevent. Track." then small line "Free • Private • PWA — installs anywhere." Fade to dark with logo lingering 1 second. End card.
-> Screenshot: app icon / Home screen.
+### 21. Close [3:20–3:30]
+All previous UI screens shrink and collapse inward like a galaxy, converging into a single glowing app-icon hexagon at center frame. Icon pulses once with expanding ring. Below it, clean negative space. Hold 1 second of darkness, then subtle fade. Minimal, confident, cinematic end-card energy. App icon or logo as center element.
 
 ---
 
-## Practical notes
+## Generation strategy
 
-- **Consistency:** generate shot 1 first, then use its last frame or style reference for the rest so lighting/motion match.
-- **Text overlays:** if Flow mangles text, generate without text and add kinetic typography in your editor (CapCut/Premiere) — often cleaner anyway.
-- **Pace:** each clip ~10s but you can cut to 6–8s in editing for the "fast-paced" feel — generate 10s, use the best 6.
-- **Rubric check before submitting:** health impact (shots 2, 7, 16), evidence/feasibility (shots 4, 19, 20 — mention it's built on free tiers, open source-ish stack), originality (shots 13, 16, 18 — face BPM, chat-runs-the-app, myth buster), execution (the whole middle), communication (your VO carries this), track fit (detection/prevention = scans + alerts; health education = Learn/myth tab).
+1. **Generate in order** — shot 1 first; if a style misses, regenerate before moving on. Consistency compounds.
+2. **Screenshot vs no screenshot:** prompts marked "WITH UI SCREENSHOT" work better with one, but all generate fine without — the abstract glass-UI descriptions carry them.
+3. **Text:** if Flow garbles any rendered text inside clips, that's fine — regenerate WITHOUT asking for text, add kinetic typography in your editor (cleaner anyway).
+4. **Pace in edit:** use 6–8s of each 10s clip for fast cutting; keep full 10s only for hero shots 13 (BPM) and 21 (close).
+5. **Audio:** these prompts are silent-friendly — add whooshes on transitions, a heartbeat thump under shot 13, UI tap sounds on 7/8/15. Your VO goes over everything.
