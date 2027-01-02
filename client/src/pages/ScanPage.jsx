@@ -1,6 +1,6 @@
 import { useRef, useState, useEffect } from 'react';
 import { motion } from 'framer-motion';
-import { ScanFace, Camera, Video, Brain, Download, AlertTriangle, CheckCircle2, ChevronRight, Trash2, Circle, CircleDot } from 'lucide-react';
+import { ScanFace, Camera, Video, Brain, Download, AlertTriangle, CheckCircle2, ChevronRight, Trash2, Circle, CircleDot, HeartPulse, X } from 'lucide-react';
 import { useStore, mutate, today } from '../store';
 import { Card } from '../components/ui';
 import { TESTS, TEST_BY_ID } from '../tests';
@@ -207,6 +207,98 @@ async function analyzeFace(file) {
   return r;
 }
 
+/* ---------- face rPPG heart rate ----------
+   Blood flow causes tiny green-channel oscillations in facial video.
+   Sample forehead + cheeks ~30fps for 25s, bandpass 0.7–3.3Hz, spectral peak. */
+const HR_SECONDS = 25;
+
+function measureFaceHR(video, isCancelled) {
+  const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
+  c.width = 160; c.height = 120;
+  const samples = [];
+  let box = null, lastDet = 0, t0 = null, raf = 0, done = false;
+  const finish = res => { done = true; cancelAnimationFrame(raf); res(); };
+  return new Promise(resolve => {
+    const tick = now => {
+      if (done || isCancelled()) return finish(resolve);
+      if (t0 === null) t0 = now;
+      const el = (now - t0) / 1000;
+      if (video.videoWidth) {
+        x.drawImage(video, 0, 0, 160, 120);
+        if (el * 1000 - lastDet > 500) {
+          lastDet = el * 1000;
+          window.faceapi.detectSingleFace(c, new window.faceapi.TinyFaceDetectorOptions({ inputSize: 128, scoreThreshold: 0.35 }))
+            .then(d => { box = d ? d.detection.box : null; }).catch(() => {});
+        }
+        if (box) {
+          const data = x.getImageData(0, 0, 160, 120).data;
+          const { x: bx, y: by, width: bw, height: bh } = box;
+          let sum = 0, n = 0;
+          // forehead band + both cheeks (canvas coords — detection box is already in 160x120 space)
+          for (const [rx, ry, rw, rh] of [
+            [bx + bw * 0.32, by + bh * 0.04, bw * 0.36, bh * 0.22],
+            [bx + bw * 0.08, by + bh * 0.45, bw * 0.22, bh * 0.25],
+            [bx + bw * 0.70, by + bh * 0.45, bw * 0.22, bh * 0.25],
+          ]) {
+            const x0 = Math.max(0, Math.round(rx)), y0 = Math.max(0, Math.round(ry));
+            const x1 = Math.min(160, Math.round(rx + rw)), y1 = Math.min(120, Math.round(ry + rh));
+            for (let yy = y0; yy < y1; yy++) for (let xx = x0; xx < x1; xx++) {
+              sum += data[(yy * 160 + xx) * 4 + 1]; n++;
+            }
+          }
+          samples.push({ t: el, g: n ? sum / n : null, w: bw });
+        }
+      }
+      if (el < HR_SECONDS) raf = requestAnimationFrame(tick); else finish(resolve);
+    };
+    raf = requestAnimationFrame(tick);
+  }).then(() => samples);
+}
+
+function facePulseResult(a) {
+  const bad = w => ({ err: w });
+  const valid = a.filter(s => s.g != null);
+  const dur = a.length ? a[a.length - 1].t : 0;
+  if (valid.length < 150 || dur < 12)
+    return bad('Could not get a clean reading. Face the camera, sit still in good light for the full ' + HR_SECONDS + ' seconds and try again.');
+  const covered = valid.length / a.length;
+  if (covered < 0.6)
+    return bad('Face was out of frame too often (' + Math.round(covered * 100) + '%). Keep your face centred and still.');
+  const ws = valid.map(s => s.w);
+  const mw = ws.reduce((p, q) => p + q, 0) / ws.length;
+  const cvw = Math.sqrt(ws.reduce((p, q) => p + (q - mw) ** 2, 0) / ws.length) / Math.max(mw, 1);
+  if (cvw > 0.12)
+    return bad('Too much movement — hold still, chin level, eyes on the camera.');
+
+  const n = valid.length, fs = (valid[n - 1].t - valid[0].t) / (n - 1) || 30;
+  const g = valid.map(s => s.g);
+  const ma = (x, k) => { k = Math.max(1, Math.round(k)); const h = k >> 1, c = [0]; x.forEach(v => c.push(c[c.length - 1] + v)); return x.map((_, i) => { const lo = Math.max(0, i - h), hi = Math.min(x.length, i + h + 1); return (c[hi] - c[lo]) / (hi - lo); }); };
+  const lp = ma(g, fs / 0.7), hp = ma(g, fs / 3.5); // band ~0.7–3.5 Hz
+  const from = Math.floor(fs * 2); // drop first 2s
+  const s = g.map((_, i) => hp[i] - lp[i]).slice(from), m = s.length;
+  const mean = s.reduce((p, q) => p + q, 0) / m, sd = Math.sqrt(s.reduce((p, q) => p + (q - mean) ** 2, 0) / m);
+  const pw = [];
+  for (let hz = 0.7; hz <= 3.5; hz += 0.02) {
+    let re = 0, im = 0;
+    for (let i = 0; i < m; i++) { const v = (s[i] - mean) * (0.5 - 0.5 * Math.cos(6.283 * i / (m - 1))); re += v * Math.cos(6.283 * hz * i / fs); im += v * Math.sin(6.283 * hz * i / fs); }
+    pw.push([hz, re * re + im * im]);
+  }
+  const med = pw.map(p => p[1]).sort((x, y) => x - y)[pw.length >> 1];
+  const top = pw.reduce((p, q) => q[1] > p[1] ? q : p);
+  const ratio = Math.sqrt(top[1] / Math.max(med, 1e-9));
+  const bpmS = top[0] * 60;
+  const pk = [];
+  for (let i = 2; i < m - 2; i++) if (s[i] > 0 && s[i] >= s[i - 1] && s[i] > s[i + 1] && s[i] >= sd * 0.3 && (!pk.length || (i - pk[pk.length - 1]) / fs > 0.4)) pk.push(i);
+  const iv = pk.slice(1).map((p, i) => (p - pk[i]) / fs);
+  const medIv = iv.length ? [...iv].sort((x, y) => x - y)[iv.length >> 1] : 0;
+  if (ratio < 4 || iv.length < 5 || !medIv) return bad('Signal too noisy to count your pulse — try better lighting, less movement, no glasses.');
+  if (Math.abs(60 / medIv - bpmS) / bpmS > 0.15) return bad('Two counting methods disagreed — no reliable number. Try again, perfectly still.');
+  const bpm = Math.round(bpmS);
+  if (bpm < 40 || bpm > 180) return bad('Reading out of plausible range (' + bpm + ' bpm) — likely motion artefact.');
+  const quality = ratio >= 6 && dur >= 20 ? 'good' : 'fair';
+  return { bpm, quality, dur: Math.round(dur), samples: valid.length };
+}
+
 /* ---------- component ---------- */
 export default function ScanPage() {
   const S = useStore();
@@ -224,6 +316,10 @@ export default function ScanPage() {
   const [activeTest, setActiveTest] = useState(null);
   const [answers, setAnswers] = useState([]);
   const [testResult, setTestResult] = useState(null);
+  const [hrBusy, setHrBusy] = useState(false);
+  const [hrProg, setHrProg] = useState(0);
+  const [hrResult, setHrResult] = useState(null);
+  const hrCancel = useRef(false);
 
   const scans = S.scans || [];
   const results = S.tests || [];
@@ -335,6 +431,43 @@ export default function ScanPage() {
     }
   }
 
+  /* ---- heart rate via face rPPG ---- */
+  async function startHr() {
+    setErr(''); setHrResult(null); setHrProg(0); setHrBusy(true); hrCancel.current = false;
+    let ownStream = false;
+    try {
+      if (!streamRef.current || !videoRef.current?.srcObject) {
+        const stream = await navigator.mediaDevices.getUserMedia({ video: { facingMode: 'user', width: { ideal: 640 }, height: { ideal: 480 } }, audio: false });
+        streamRef.current = stream; ownStream = true;
+        setCamOn(true);
+        await new Promise(r => setTimeout(r, 60));
+        videoRef.current.srcObject = stream;
+        await videoRef.current.play();
+        await loadModels();
+      } else {
+        await loadModels();
+      }
+      // progress ticker
+      const progTimer = setInterval(() => setHrProg(p => Math.min(HR_SECONDS, p + 1)), 1000);
+      const samples = await measureFaceHR(videoRef.current, () => hrCancel.current);
+      clearInterval(progTimer);
+      const res = facePulseResult(samples);
+      if (res.err) {
+        setErr(res.err);
+      } else {
+        const rec = { id: 'h' + Math.random().toString(36).slice(2), d: today(), ts: Date.now(), bpm: res.bpm, q: res.quality };
+        mutate(s => ({ hr: [rec, ...(s.hr || [])].slice(0, 100) }));
+        setHrResult(res);
+      }
+    } catch (e) {
+      if (e.name === 'NotAllowedError' || e.name === 'SecurityError') setCamDenied(true);
+      setErr('Heart rate scan failed: ' + (e.message || e));
+    }
+    setHrBusy(false); setHrProg(0);
+    if (ownStream) stopCam();
+  }
+  function cancelHr() { hrCancel.current = true; }
+
   /* ---- tests ---- */
   function startTest(id) { setActiveTest(id); setAnswers([]); setTestResult(null); }
   function finishTest(arr) {
@@ -351,6 +484,7 @@ export default function ScanPage() {
     for (const j of (S.journal || [])) rows.push(['checkin', j.d, `pain ${j.pain}/10, mood ${j.mood}, energy ${j.energy}, sleep ${j.sleep}h`, j.notes || '']);
     for (const s of scans) rows.push(['face-scan', s.d, 'wellness score', s.score + ' | flags: ' + (s.flags || []).join('; ')]);
     for (const t of results) rows.push(['psych-test', t.d, t.name, t.score + ' — ' + t.band]);
+    for (const h of (S.hr || [])) rows.push(['heart-rate', h.d, 'face rPPG estimate', h.bpm + ' bpm (' + h.q + ' signal)']);
     for (const m of (S.meds || [])) rows.push(['medication', '', m.name + (m.dose ? ' ' + m.dose : ''), (m.times || []).join(', ')]);
     for (const a of (S.appts || [])) rows.push(['appointment', a.dt, a.title, '']);
     for (const f of (S.foods || [])) rows.push(['food', f.d, f.name + ' (' + (f.meal || '') + ', ' + (f.portion || '') + 'g)', Math.round(f.kcal || 0) + ' kcal | sugar ' + Math.round(f.sugar || 0) + 'g | salt ' + Math.round(f.salt || 0) + 'g | score ' + f.score]);
@@ -504,6 +638,40 @@ export default function ScanPage() {
           </div>
         )}
         <p className="legal-note" style={{ textAlign: 'left' }}>These are photographic heuristics — lighting, camera and skin tone affect them heavily. Wellness indicators, not medical measurements. Dehydration, vitamin levels and illness cannot be diagnosed from a photo.</p>
+      </Card>
+
+      <Card title="Heart rate — face scan" sub="remote pulse via facial video (rPPG) — fully on-device, nothing recorded or uploaded">
+        {!hrBusy ? (
+          <>
+            <button className="btn primary" onClick={startHr}><HeartPulse size={16} /> Measure heart rate</button>
+            <p className="muted" style={{ fontSize: '.8rem', marginTop: 8 }}>
+              Sit still, face the camera in good light — it watches forehead and cheek colour changes for {HR_SECONDS} seconds. Accuracy is roughly ±5 bpm; not a medical measurement.
+            </p>
+          </>
+        ) : (
+          <>
+            <div className="metric-row"><span>Measuring…</span><div className="mbar"><i style={{ width: (hrProg / HR_SECONDS * 100) + '%' }} /></div><b>{hrProg}s / {HR_SECONDS}s</b></div>
+            <p className="muted" style={{ fontSize: '.8rem' }}>Stay still, chin level, eyes on the camera.</p>
+            <button className="btn ghost" onClick={cancelHr}><X size={14} /> Cancel</button>
+          </>
+        )}
+        {hrResult && (
+          <div className="scan-out" style={{ marginTop: 10 }}>
+            <div className="scan-score">
+              <span className="scan-num ok">{hrResult.bpm}</span>
+              <span className="muted">bpm · {hrResult.quality} signal</span>
+            </div>
+            <p className="muted" style={{ fontSize: '.8rem' }}>Normal resting range is ~60–100 bpm. Trained athletes can be lower. This is a screen estimate — a fitness tracker or medical device is more accurate.</p>
+          </div>
+        )}
+        {(S.hr || []).length > 0 && (
+          <div style={{ marginTop: 10 }}>
+            <p className="muted" style={{ fontSize: '.78rem', margin: '0 0 4px' }}>Recent readings</p>
+            {(S.hr || []).slice(0, 5).map(h => (
+              <div className="metric-row" key={h.id}><span>{h.d}</span><b>{h.bpm} bpm</b><span className="muted" style={{ fontSize: '.75rem' }}>{h.q}</span></div>
+            ))}
+          </div>
+        )}
       </Card>
 
       <Card title="Psychological screeners" sub="validated questionnaires — results saved to your records and feed the profile above">

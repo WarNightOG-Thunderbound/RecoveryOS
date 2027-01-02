@@ -185,6 +185,7 @@ export default function AssistantPage({ go }) {
       return v ? t + '=' + (v.type === 'bp' ? v.sys + '/' + v.dia : v.val) : null;
     }).filter(Boolean).join(', ') || 'none';
     const lastScan = (S.scans || [])[0];
+    const lastHr = (S.hr || [])[0];
     const surg = S.surg;
     return [
       'USER PROFILE:',
@@ -197,6 +198,7 @@ export default function AssistantPage({ go }) {
       '- Psychological profile: ' + pp.headline + ' (' + Math.round((pp.overall ?? 0) * 100) + '% load)' + (pp.topDomains.length ? ' — worst: ' + pp.topDomains.map(d => d.name).join(', ') : ''),
       '- Latest screener results: ' + latestTests,
       '- Latest face scan: ' + (lastScan ? (lastScan.score ?? 'n/a') + '/100' : 'none'),
+      '- Latest heart rate (face estimate): ' + (lastHr ? lastHr.bpm + ' bpm on ' + lastHr.d : 'none'),
       '- Latest vitals: ' + vit,
       '- Water today: ' + (S.water && S.water.d === td ? S.water.n : 0) + ' glasses',
       '- Food logs: ' + (S.foods || []).length + ' entries',
