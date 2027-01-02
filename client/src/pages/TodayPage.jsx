@@ -52,6 +52,7 @@ export default function TodayPage({ go }) {
 
   /* smart nudges — surface forgotten routines with one-tap navigation */
   const WATER_GOAL = 8;
+  const water = S.water && S.water.d === td ? S.water.n : 0;
   const hour = new Date().getHours();
   const nudges = [];
   if (!entry && hour >= 19) nudges.push({ icon: ClipboardCheck, text: 'No check-in yet today — it takes 60 seconds and feeds your recovery trend.', action: 'Check in now', run: () => document.getElementById('checkin-card')?.scrollIntoView({ behavior: 'smooth' }) });
@@ -109,7 +110,6 @@ export default function TodayPage({ go }) {
 
   /* vitals */
   const vitals = S.vitals || [];
-  const water = S.water && S.water.d === td ? S.water.n : 0;
   const addVital = () => {
     if (vType === 'bp') {
       const sys = +vSys, dia = +vDia;

@@ -5,6 +5,7 @@ import { useStore, mutate, today } from '../store';
 import { Card, Pill as Tag } from '../components/ui';
 import { OPS, ANGLES, MILESTONES, isHeart, opOf, dayNum, todayStr, lines, RED_WORDS, AMB_WORDS } from '../surgdata';
 import { drugName, lookupDrug, interactions, timing } from '../meds';
+import { classifyWound } from '../woundmodel';
 
 const empty = () => ({ p: null, log: [], hr: [], ph: [], rx: [] });
 const sevOf = r => r.startsWith('Get') ? 'urgent' : r.startsWith('Call') ? 'warn' : 'info';
@@ -153,6 +154,7 @@ export default function SurgeryPage() {
   const videoRef = useRef(); const streamRef = useRef(); const fileRef = useRef(); const vidFileRef = useRef();
   const measStop = useRef(); const tapPts = useRef([]); const [tapCount, setTapCount] = useState(0);
   const [preview, setPreview] = useState(null); // {img, canvas metrics pending save}
+  const [woundAI, setWoundAI] = useState(null); // {state: 'loading'|'done'|'err', risk, band, note}
   const setSx = fn => mutate(s => { const cur = s.sx || empty(); return { sx: fn(cur) }; });
 
   useEffect(() => () => { try { streamRef.current?.getTracks().forEach(t => t.stop()); measStop.current && measStop.current(); } catch (e) {} }, []);
@@ -251,6 +253,7 @@ export default function SurgeryPage() {
     x.drawImage(v, (300 - v.videoWidth * k) / 2, (400 - v.videoHeight * k) / 2, v.videoWidth * k, v.videoHeight * k);
     setPreview({ img: c.toDataURL('image/jpeg', 0.5), canvas: c, full });
     tapPts.current = []; setTapCount(0); setWoundMsg(''); stopStream();
+    classifyPreview(full);
   }
   function woundFile(e) {
     const f = e.target.files && e.target.files[0]; e.target.value = '';
@@ -262,8 +265,16 @@ export default function SurgeryPage() {
       x.drawImage(img, (300 - img.width * k) / 2, (400 - img.height * k) / 2, img.width * k, img.height * k);
       setPreview({ img: c.toDataURL('image/jpeg', 0.5), canvas: c, full: img });
       tapPts.current = []; setTapCount(0); setWoundMsg('');
+      classifyPreview(img);
     };
     img.src = URL.createObjectURL(f);
+  }
+  /* on-device infection-risk model (EfficientNet-B0, SurgWound) — runs in browser, ~20MB lazy load */
+  function classifyPreview(src) {
+    setWoundAI({ state: 'loading' });
+    classifyWound(src)
+      .then(r => setWoundAI({ state: 'done', ...r }))
+      .catch(() => setWoundAI({ state: 'err' }));
   }
   function tapWound(e) {
     if (!preview || tapPts.current.length >= 2) return;
@@ -279,12 +290,16 @@ export default function SurgeryPage() {
     const m = photoMetrics(preview.canvas);
     const w = tapPts.current.length === 2 ? Math.abs(tapPts.current[1] - tapPts.current[0]) : null;
     const rec = { a: name, d: today(), img: preview.img, w, red: m.red, white: m.white, sig: m.sig };
+    if (woundAI && woundAI.state === 'done') rec.ai = { risk: woundAI.risk, band: woundAI.band };
     const baseline = (sx.ph || []).filter(q => q.a === name && q.d !== today()).at(-1) || null;
     const rp = woundReport(baseline, rec);
-    rec.flags = rp.flags;
+    rec.flags = rp.flags + (woundAI?.band === 'high' ? 1 : 0);
     setSx(cur => ({ ...cur, ph: [rec, ...(cur.ph || [])].slice(0, 20) }));
-    setWoundMsg(rp.t + (angles[angle + 1] ? ' Next angle: ' + angles[angle + 1] : ' All angles done.'));
-    setPreview(null); setTapCount(0); tapPts.current = [];
+    const aiLine = woundAI?.state === 'done'
+      ? (woundAI.band === 'low' ? 'AI wound scan: low infection-risk features. ' : woundAI.band === 'medium' ? 'AI wound scan: some infection-risk features — watch it daily. ' : 'AI wound scan: HIGH infection-risk features — contact your surgical team today if you have not already. ')
+      : '';
+    setWoundMsg(aiLine + rp.t + (angles[angle + 1] ? ' Next angle: ' + angles[angle + 1] : ' All angles done.'));
+    setPreview(null); setTapCount(0); tapPts.current = []; setWoundAI(null);
     if (angles[angle + 1]) setAngle(angle + 1);
   }
 
@@ -419,9 +434,15 @@ export default function SurgeryPage() {
                   {/* eslint-disable-next-line jsx-a11y/no-static-element-interactions */}
                   <img src={preview.img} alt="wound preview" onClick={tapWound} style={{ width: '100%', borderRadius: 10, cursor: 'crosshair', display: 'block' }} />
                   <p className="muted" style={{ fontSize: '.8rem', marginTop: 6 }}>{tapCount === 0 ? 'Optional: tap the left edge, then the right edge of the wound at its widest point to measure swelling.' : tapCount === 1 ? 'Now tap the right edge.' : 'Width marked.'}</p>
+                  {woundAI?.state === 'loading' && <p className="muted" style={{ fontSize: '.82rem' }}>Analysing wound with on-device AI (first run downloads the model)…</p>}
+                  {woundAI?.state === 'done' && (
+                    <p style={{ fontSize: '.85rem', margin: '6px 0', color: woundAI.band === 'high' ? 'var(--red, #e5484d)' : woundAI.band === 'medium' ? 'var(--warn, #e8a13c)' : 'var(--green, #3fb950)' }}>
+                      {woundAI.note} ({Math.round(woundAI.risk * 100)}% risk score — on-device model, not a diagnosis)
+                    </p>
+                  )}
                   <div className="row-gap">
                     <button className="btn primary" onClick={saveWound}><CheckCircle2 size={15} /> Save photo ({angles[angle]})</button>
-                    <button className="btn ghost" onClick={() => { setPreview(null); stopStream(); }}>Discard</button>
+                    <button className="btn ghost" onClick={() => { setPreview(null); setWoundAI(null); stopStream(); }}>Discard</button>
                   </div>
                 </div>
               )}

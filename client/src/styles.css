@@ -32,7 +32,7 @@ a:focus-visible,button:focus-visible,input:focus-visible,textarea:focus-visible{
 .side{width:232px;flex-shrink:0;border-right:1px solid var(--line);padding:20px 12px;display:flex;flex-direction:column;position:sticky;top:0;height:100vh;background:var(--s1)}
 .brand{display:flex;align-items:center;gap:10px;font:700 1rem "Space Grotesk";padding:0 10px 22px;letter-spacing:-.01em}
 .brand-mark{width:32px;height:32px;border-radius:9px;display:grid;place-items:center;font-size:.75rem;font-weight:700;color:var(--acc-ink);background:var(--acc);border:1px solid var(--acc)}
-.side nav{display:flex;flex-direction:column;gap:2px;flex:1}
+.side nav{display:flex;flex-direction:column;gap:2px;flex:1;overflow-y:auto;min-height:0;padding-right:2px}
 .nav-i{display:flex;align-items:center;gap:12px;padding:10px 12px;border-radius:9px;color:var(--mut);font-weight:600;font-size:.88rem;background:none;text-align:left;transition:background .15s,color .15s}
 .nav-i:hover{color:var(--tx);background:var(--s2)}
 .nav-i.on{color:var(--tx);background:var(--s2);box-shadow:inset 3px 0 0 var(--acc)}
