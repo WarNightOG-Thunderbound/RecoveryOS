@@ -1,6 +1,6 @@
 import { useState, useEffect } from 'react';
 import { motion, AnimatePresence } from 'framer-motion';
-import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, Newspaper, X, LayoutGrid, Bot } from 'lucide-react';
+import { Home, FolderOpen, LineChart, Activity, Menu as MenuIcon, ClipboardCheck, ScanFace, Salad, BookOpen, Newspaper, X, LayoutGrid, Bot, Database } from 'lucide-react';
 import { useStore, setState, mutate, push, cloudUser, localMode, today } from './store';
 import { auth, FB_ENABLED } from './firebase';
 import { signOut } from 'firebase/auth';
@@ -18,6 +18,7 @@ import FuelPage from './pages/FuelPage';
 import GuidePage from './pages/GuidePage';
 import LearnPage from './pages/LearnPage';
 import AssistantPage from './pages/AssistantPage';
+import ResultsPage from './pages/ResultsPage';
 
 const TABS = [
   { id: 'assistant', label: 'Assistant', icon: Bot },
@@ -31,12 +32,13 @@ const TABS = [
   { id: 'surgery', label: 'Surgery', icon: Activity },
   { id: 'menu', label: 'Menu', icon: MenuIcon },
   { id: 'guide', label: 'Guide', icon: BookOpen },
+  { id: 'results', label: 'Results', icon: Database },
 ];
 
 const GROUPS = [
-  { label: 'Everyday', tabs: ['assistant', 'home', 'today', 'fuel'] },
-  { label: 'Check', tabs: ['scan', 'insights', 'learn'] },
-  { label: 'Records', tabs: ['docs', 'surgery'] },
+  { label: 'Everyday', tabs: ['assistant', 'home', 'fuel'] },
+  { label: 'Check', tabs: ['today', 'scan', 'insights', 'learn'] },
+  { label: 'Records', tabs: ['docs', 'surgery', 'results'] },
   { label: 'Account', tabs: ['menu', 'guide'] },
 ];
 
@@ -58,7 +60,7 @@ export default function App() {
   const pages = {
     assistant: <AssistantPage go={setTab} />,
     home: <HomePage go={setTab} />,
-    today: <TodayPage />,
+    today: <TodayPage go={setTab} />,
     docs: <DocsPage />,
     insights: <InsightsPage />,
     learn: <LearnPage />,
@@ -67,6 +69,7 @@ export default function App() {
     surgery: <SurgeryPage />,
     menu: <MenuPage go={setTab} />,
     guide: <GuidePage />,
+    results: <ResultsPage />,
   };
 
   const menuSheet = (

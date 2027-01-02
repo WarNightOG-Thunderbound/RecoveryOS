@@ -95,6 +95,18 @@ function buildActions(S, go) {
         return { ok: true, msg: times.length ? 'Water reminders set: ' + times.join(', ') + '.' : 'Water reminders cleared.' };
       },
     },
+    create_alert: {
+      desc: 'Create a custom health alert/reminder the user sees in Insights → alert centre. Params: label (short title), text (the alert body — what to watch for or do), severity (info|warn|urgent, optional). Use when the user asks to be reminded/warned about something health-related, or when you detect something worth flagging.',
+      run: p => {
+        const label = String(p.label || '').trim().slice(0, 80);
+        const text = String(p.text || '').trim().slice(0, 300);
+        if (!label || !text) return { ok: false, msg: 'Need a label and text for the alert.' };
+        const sev = ['info', 'warn', 'urgent'].includes(p.severity) ? p.severity : 'info';
+        const alert = { id: 'c' + Math.random().toString(36).slice(2), kind: 'custom', sev, label, text, keywords: [], on: true };
+        mutate(s => ({ alerts: [alert, ...(s.alerts || [])].slice(0, 100) }));
+        return { ok: true, msg: 'Alert created: ' + label + ' — it is now in your alert centre (Insights tab).' };
+      },
+    },
     check_myth: {
       desc: 'Verify a health claim/misconception. Params: claim (the statement to check). Returns a verdict.',
       run: async p => {
@@ -115,7 +127,7 @@ function buildActions(S, go) {
       },
     },
     navigate: {
-      desc: 'Open a section of the app for the user. Params: page — one of: home, today, fuel, scan, insights, learn, docs, surgery, menu, guide.',
+      desc: 'Open a section of the app for the user. Params: page — one of: home, today, fuel, scan, insights, learn, docs, surgery, results, menu, guide.',
       run: p => {
         if (go && TABS.includes(p.page)) { go(p.page); return { ok: true, msg: 'Opened ' + p.page + '.', silent: true }; }
         return { ok: false, msg: 'Unknown page.' };
@@ -123,7 +135,7 @@ function buildActions(S, go) {
     },
   };
 }
-const TABS = ['home', 'today', 'fuel', 'scan', 'insights', 'learn', 'docs', 'surgery', 'menu', 'guide'];
+const TABS = ['home', 'today', 'fuel', 'scan', 'insights', 'learn', 'docs', 'surgery', 'menu', 'guide', 'results'];
 
 // extract every JSON object/array containing "action" — supports multi-action replies
 function parseActions(text) {
@@ -232,6 +244,7 @@ RULES:
 - If the user is just asking a question or chatting, reply in plain helpful text (max 120 words). For health questions give practical general info and remind them it's not medical advice.
 - For symptoms that sound serious (chest pain, severe breathlessness, stroke signs, heavy bleeding, self-harm thoughts), tell them to seek emergency care immediately.
 - You may combine a short text answer with action JSON when both fit.
+- SCOPE: you are a HEALTH assistant for RecoveryOS only. If the user asks anything unrelated to health, recovery, medications, symptoms, or using this app (e.g. homework, coding, jokes, general knowledge, other apps), politely decline in one line: "I'm a health assistant — ask me about your health, symptoms, medications, or how to use RecoveryOS." Never answer off-topic questions.
 - USE the full profile above: if psychological scores are elevated, proactively mention support options; if vitals/check-ins show trends, reference them; if a screener is missing for a known condition, suggest it.
 - Today's date is ${new Date().toISOString().slice(0, 10)}.`;
 

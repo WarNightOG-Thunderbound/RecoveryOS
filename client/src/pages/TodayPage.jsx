@@ -19,7 +19,7 @@ function streak(journal) {
   return n;
 }
 
-export default function TodayPage() {
+export default function TodayPage({ go }) {
   const S = useStore();
   const journal = S.journal || [];
   const meds = S.meds || [];
@@ -49,6 +49,20 @@ export default function TodayPage() {
   });
   const upcoming = appts.filter(a => a.dt >= td).sort((a, b) => a.dt.localeCompare(b.dt));
   const past = appts.filter(a => a.dt < td).sort((a, b) => b.dt.localeCompare(a.dt));
+
+  /* smart nudges — surface forgotten routines with one-tap navigation */
+  const WATER_GOAL = 8;
+  const hour = new Date().getHours();
+  const nudges = [];
+  if (!entry && hour >= 19) nudges.push({ icon: ClipboardCheck, text: 'No check-in yet today — it takes 60 seconds and feeds your recovery trend.', action: 'Check in now', run: () => document.getElementById('checkin-card')?.scrollIntoView({ behavior: 'smooth' }) });
+  const lastTest = (S.tests || [])[0];
+  const daysSinceTest = lastTest ? Math.floor((Date.now() - new Date(lastTest.d).getTime()) / 864e5) : 999;
+  if (daysSinceTest >= 30) nudges.push({ icon: Gauge, text: daysSinceTest > 300 ? 'You have never taken a psychological screener — 6 validated tests, ~10 min total.' : 'It has been ' + daysSinceTest + ' days since your last screener — monthly retests track your trend.', action: 'Take a test', run: () => go && go('scan') });
+  const dosesLeft = meds.filter(m => (m.times || []).length && !(m.taken?.[td]?.length >= (m.times || []).length));
+  if (dosesLeft.length && hour >= 20) nudges.push({ icon: Pill, text: dosesLeft.length + ' medication' + (dosesLeft.length > 1 ? 's have' : ' has') + ' untaken doses today.', action: 'Review meds', run: () => document.getElementById('meds-card')?.scrollIntoView({ behavior: 'smooth' }) });
+  if (water < WATER_GOAL && hour >= 18) nudges.push({ icon: Droplets, text: 'Only ' + water + ' of ' + WATER_GOAL + ' water glasses logged today.', action: 'Log water', run: () => setWater(Math.min(WATER_GOAL, water + 1)) });
+  const tomorrow = upcoming.find(a => a.dt === new Date(Date.now() + 864e5).toLocaleDateString('en-CA'));
+  if (tomorrow) nudges.push({ icon: CalendarClock, text: 'Appointment tomorrow: ' + tomorrow.title + '.', action: 'View', run: () => {} });
 
   function saveCheckin() {
     mutate(s => {
@@ -96,7 +110,6 @@ export default function TodayPage() {
   /* vitals */
   const vitals = S.vitals || [];
   const water = S.water && S.water.d === td ? S.water.n : 0;
-  const WATER_GOAL = 8;
   const addVital = () => {
     if (vType === 'bp') {
       const sys = +vSys, dia = +vDia;
@@ -126,11 +139,23 @@ export default function TodayPage() {
         <p className="page-sub">Check in, track doses, never miss a follow-up.</p>
       </motion.div>
 
-      <Card title="Daily check-in" sub={entry ? 'logged today — edit anytime' : '60 seconds, every day'}>
+      {nudges.length > 0 && (
+        <Card title="Suggestions" sub="things that may need attention">
+          {nudges.map((n, i) => (
+            <div className="alert-item" key={i}>
+              <n.icon size={16} className="alert-ic" />
+              <div className="alert-body"><b style={{ fontWeight: 500 }}>{n.text}</b></div>
+              <div className="alert-acts"><button className="btn sm" onClick={n.run}>{n.action}</button></div>
+            </div>
+          ))}
+        </Card>
+      )}
+
+      <div id="checkin-card"><Card title="Daily check-in" sub={entry ? 'logged today — edit anytime' : '60 seconds, every day'}>
         {(() => {
           const yest = journal.find(j => j.d === new Date(Date.now() - 864e5).toLocaleDateString('en-CA'));
           return yest ? (
-            <button className="btn sm ghost" style={{ marginBottom: 12 }} onClick={() => { setPain(yest.pain ?? 3); setMood(yest.mood ?? 2); setEnergy(yest.energy ?? 2); setSleep(yest.sleep ?? 7); setSymptoms(yest.symptoms || []); }}>
+            <button className="btn sm ghost" style={{ marginBottom: 12 }} onClick={() => { setPain(yest.pain ?? 3); setSleep(yest.sleep ?? 7); setSymptoms(yest.symptoms || []); }}>
               Copy yesterday's check-in
             </button>
           ) : null;
@@ -139,12 +164,6 @@ export default function TodayPage() {
           <label className="jr-field">Pain (0–10)
             <input type="range" min="0" max="10" value={pain} onChange={e => setPain(+e.target.value)} />
             <b className="jr-val">{pain}</b>
-          </label>
-          <label className="jr-field">Mood
-            <select className="inp" value={mood} onChange={e => setMood(+e.target.value)}>{MOODS.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
-          </label>
-          <label className="jr-field">Energy
-            <select className="inp" value={energy} onChange={e => setEnergy(+e.target.value)}>{ENERGIES.map((m, i) => <option key={m} value={i}>{m}</option>)}</select>
           </label>
           <label className="jr-field">Sleep (hrs)
             <input className="inp" type="number" min="0" max="14" step="0.5" value={sleep} onChange={e => setSleep(+e.target.value)} />
@@ -161,7 +180,7 @@ export default function TodayPage() {
           <button className="btn primary" onClick={saveCheckin}><ClipboardCheck size={16} /> {saved ? 'Saved ✓' : entry ? 'Update check-in' : 'Save check-in'}</button>
           {streak(journal) > 0 && <span className="pill ok"><Flame size={13} /> {streak(journal)}-day streak</span>}
         </div>
-      </Card>
+      </Card></div>
 
       <Card title="Vitals" sub="blood pressure, weight, blood sugar — logged values flag when out of range">
         <div className="chips" style={{ margin: '0 0 10px' }}>
@@ -250,7 +269,7 @@ export default function TodayPage() {
         })()}
       </Card>
 
-      <Card title="Medications" sub={totalDoses ? `${takenCount}/${totalDoses} doses taken today` + (adherence != null ? ` · week adherence ${adherence}%` : '') : 'add your prescriptions — reminders sync to push alerts'}>
+      <div id="meds-card"><Card title="Medications" sub={totalDoses ? `${takenCount}/${totalDoses} doses taken today` + (adherence != null ? ` · week adherence ${adherence}%` : '') : 'add your prescriptions — reminders sync to push alerts'}>
         {meds.length === 0 && <p className="muted">No medications yet. Add them manually or upload a prescription in Documents.</p>}
         {detectedMeds.length > 0 && (
           <div className="sev-info box-sm" style={{ marginBottom: 12 }}>
@@ -286,7 +305,7 @@ export default function TodayPage() {
           <input className="inp" placeholder="Times — e.g. 08:00, 14:00, 20:00" value={mTimes} onChange={e => setMTimes(e.target.value)} />
           <button className="btn" onClick={addMed}><Plus size={15} /> Add medication</button>
         </div>
-      </Card>
+      </Card></div>
 
       <Card title="Follow-ups & appointments" sub="dated reminders — you'll get a push notification on the day">
         {upcoming.length === 0 && past.length === 0 && <p className="muted">Nothing scheduled. Add your next clinic visit or test.</p>}

@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { ShieldCheck, ExternalLink, ChevronDown, Search, AlertTriangle, CheckCircle2, HelpCircle, PlayCircle } from 'lucide-react';
 import { useStore } from '../store';
 import { allFindings } from '../analyze';
@@ -9,7 +9,7 @@ import { Card, Pill, Skeleton, Empty } from '../components/ui';
 /* ---------- health news via Google News RSS (free, no key) ---------- */
 function parseRss(xml) {
   const doc = new DOMParser().parseFromString(xml, 'text/xml');
-  return [...doc.querySelectorAll('item')].slice(0, 4).map(it => ({
+  return [...doc.querySelectorAll('item')].slice(0, 10).map(it => ({
     title: it.querySelector('title')?.textContent || '',
     link: it.querySelector('link')?.textContent || '',
     date: it.querySelector('pubDate')?.textContent || '',
@@ -109,8 +109,6 @@ function timeAgo(d) {
 
 export default function LearnPage() {
   const S = useStore();
-  const [news, setNews] = useState(null); // {items, byCond}
-  const [newsErr, setNewsErr] = useState('');
   const [wiki, setWiki] = useState({});
   const [openWiki, setOpenWiki] = useState(null);
   const [claim, setClaim] = useState('');
@@ -124,25 +122,58 @@ export default function LearnPage() {
   const found = allFindings(S.docs || []);
   const conds = [...found.conds, ...(S.conds || []).filter(n => !found.conds.some(c => c.n.toLowerCase() === n.toLowerCase())).map(n => ({ n }))];
   const condNames = conds.map(c => c.n).slice(0, 4);
-  const queries = useMemo(() => [...condNames, 'health news'], [condNames.join(',')]);
+  // personalised queries first, then a rotating pool of general health topics —
+  // fetched lazily in batches so the feed behaves like an infinite scroll
+  const allQueries = useMemo(() => {
+    const extra = ['health news', 'diabetes', 'heart disease', 'mental health', 'cancer screening', 'vaccines', 'nutrition', 'sleep health', 'hypertension', 'medical research', 'public health', 'covid-19', 'WHO health', 'healthy ageing'];
+    return [...new Set([...condNames, ...extra])];
+  }, [condNames.join(',')]);
+  const fetchedRef = useRef(new Set());
+  const loadingRef = useRef(false);
 
+  const [newsItems, setNewsItems] = useState([]);
+  const [feedState, setFeedState] = useState('loading'); // loading | more | done | error
+  const sentinelRef = useRef(null);
+
+  async function loadBatch() {
+    if (loadingRef.current) return;
+    const next = allQueries.filter(q => !fetchedRef.current.has(q)).slice(0, 4);
+    if (!next.length) { setFeedState('done'); return; }
+    loadingRef.current = true;
+    next.forEach(q => fetchedRef.current.add(q));
+    const results = await Promise.all(next.map(q => fetchNews(q).then(items => ({ q, items })).catch(() => ({ q, items: [] }))));
+    loadingRef.current = false;
+    setNewsItems(prev => {
+      const seen = new Set(prev.map(x => x.title.toLowerCase().slice(0, 60)));
+      const fresh = [];
+      results.forEach(r => r.items.forEach(it => {
+        const key = it.title.toLowerCase().slice(0, 60);
+        if (!seen.has(key)) { seen.add(key); fresh.push({ ...it, for: r.q }); }
+      }));
+      const merged = [...prev, ...fresh].sort((a, b) => new Date(b.date) - new Date(a.date));
+      return merged;
+    });
+    const remaining = allQueries.some(q => !fetchedRef.current.has(q));
+    setFeedState(remaining ? 'more' : 'done');
+  }
+
+  // initial load + reset when conditions change
   useEffect(() => {
-    let dead = false;
-    setNews(null); setNewsErr('');
-    Promise.all(queries.map(q => fetchNews(q).then(items => ({ q, items })).catch(() => ({ q, items: [] }))))
-      .then(results => {
-        if (dead) return;
-        const seen = new Set(), items = [];
-        results.forEach(r => r.items.forEach(it => {
-          const key = it.title.toLowerCase().slice(0, 60);
-          if (!seen.has(key)) { seen.add(key); items.push({ ...it, for: r.q }); }
-        }));
-        items.sort((a, b) => new Date(b.date) - new Date(a.date));
-        setNews({ items: items.slice(0, 24) });
-        if (!items.length) setNewsErr('News feed unavailable right now — check your connection and retry.');
-      });
-    return () => { dead = true; };
-  }, [queries.join('|')]);
+    fetchedRef.current = new Set();
+    setNewsItems([]); setFeedState('loading');
+    loadBatch();
+  }, [allQueries.join('|')]);
+
+  // infinite scroll sentinel
+  useEffect(() => {
+    const el = sentinelRef.current;
+    if (!el) return;
+    const io = new IntersectionObserver(entries => {
+      if (entries[0].isIntersecting && feedState === 'more') loadBatch();
+    }, { rootMargin: '400px' });
+    io.observe(el);
+    return () => io.disconnect();
+  }, [feedState, allQueries.join('|'), newsItems.length]);
 
   async function toggleWiki(name) {
     if (openWiki === name) { setOpenWiki(null); return; }
@@ -276,13 +307,13 @@ export default function LearnPage() {
         <p className="muted" style={{ fontSize: '.76rem', marginTop: 10 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> Videos come from YouTube search — check the channel's credibility before following medical advice in any video.</p>
       </Card>
 
-      {/* news feed */}
-      <Card title="Health news for you" sub={condNames.length ? 'matched to: ' + condNames.join(', ') : 'general health — add conditions in Menu for a personalised feed'}>
-        {news === null && !newsErr && <Skeleton lines={4} />}
-        {newsErr && <Empty text={newsErr} />}
-        {news && (
+      {/* MaHaHealthHub — infinite-scroll health news */}
+      <Card title="MaHaHealthHub" sub={condNames.length ? 'personalised for: ' + condNames.join(', ') + ' — scroll for more' : 'general health news — add conditions in Menu for a personalised feed. Scroll, it keeps loading.'}>
+        {feedState === 'loading' && newsItems.length === 0 && <Skeleton lines={4} />}
+        {feedState === 'error' && newsItems.length === 0 && <Empty text="News feed unavailable right now — check your connection and retry." />}
+        {newsItems.length > 0 && (
           <div style={{ display: 'flex', flexDirection: 'column', gap: 10 }}>
-            {news.items.map((it, i) => (
+            {newsItems.map((it, i) => (
               <a key={i} href={it.link} target="_blank" rel="noreferrer" className="news-item">
                 <div style={{ flex: 1, minWidth: 0 }}>
                   <b style={{ fontSize: '.9rem', display: 'block' }}>{it.title}</b>
@@ -291,10 +322,15 @@ export default function LearnPage() {
                 <ExternalLink size={15} style={{ flexShrink: 0, marginTop: 3 }} />
               </a>
             ))}
-            {!news.items.length && <Empty text="No recent news found for your conditions." />}
+            <div ref={sentinelRef} style={{ height: 1 }} />
+            {feedState === 'more' && <p className="muted" style={{ textAlign: 'center', fontSize: '.8rem' }}>Loading more stories…</p>}
+            {feedState === 'done' && newsItems.length > 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '.78rem' }}>You're all caught up — {newsItems.length} stories loaded.</p>}
           </div>
         )}
-        <p className="muted" style={{ fontSize: '.76rem', marginTop: 12 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> News is pulled live from Google News RSS and matched to your conditions. Headlines link to the original publisher — always check the source before acting on health news.</p>
+        {feedState !== 'loading' && newsItems.length === 0 && <div ref={sentinelRef} style={{ height: 1 }} />}
+        {feedState === 'more' && newsItems.length === 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '.8rem' }}>Loading more stories…</p>}
+        {feedState !== 'loading' && newsItems.length === 0 && <Empty text="No recent news found — pull down topics by adding conditions in Menu." />}
+        <p className="muted" style={{ fontSize: '.76rem', marginTop: 12 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> MaHaHealthHub pulls live from Google News RSS — personalised to your conditions first, then general health topics as you scroll. Headlines link to the original publisher — always check the source before acting on health news.</p>
       </Card>
     </div>
   );
