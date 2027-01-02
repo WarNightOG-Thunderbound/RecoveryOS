@@ -3,23 +3,59 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <link rel="icon" href="icon.svg" type="image/svg+xml"><link rel="manifest" href="manifest.webmanifest">
 <link rel="stylesheet" href="site.css">
-</head><body data-mode="login">
-<header class="top"><a class="brand" href="index.html"><svg viewBox="0 0 512 512" class="mk"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg>RecoveryOS</a>
-<nav><a href="index.html">Home</a><a href="register.html">Register</a></nav></header>
-<main class="page">
+<style>
+  body{min-height:100vh;display:flex;flex-direction:column;background:radial-gradient(1200px 800px at 15% -10%,rgba(79,209,165,.14),transparent 60%),radial-gradient(1000px 700px at 110% 110%,rgba(79,140,255,.12),transparent 55%),#0b0f1a;color:#e8ecf4;overflow-x:hidden}
+  .auth-wrap{flex:1;display:flex;align-items:center;justify-content:center;padding:32px 16px;position:relative}
+  .orb{position:fixed;border-radius:50%;filter:blur(90px);opacity:.35;pointer-events:none;animation:drift 14s ease-in-out infinite alternate}
+  .orb.a{width:420px;height:420px;background:#4fd1a5;top:-120px;left:-120px}
+  .orb.b{width:380px;height:380px;background:#4f8cff;bottom:-140px;right:-100px;animation-delay:-7s}
+  @keyframes drift{from{transform:translate(0,0) scale(1)}to{transform:translate(40px,30px) scale(1.12)}}
+  .authcard{position:relative;width:100%;max-width:420px;background:rgba(255,255,255,.045);border:1px solid rgba(255,255,255,.09);border-radius:22px;padding:34px 30px;backdrop-filter:blur(18px);box-shadow:0 30px 80px rgba(0,0,0,.5);animation:rise .6s cubic-bezier(.2,.9,.3,1.2)}
+  @keyframes rise{from{opacity:0;transform:translateY(24px) scale(.97)}to{opacity:1;transform:none}}
+  .authcard .mk{width:54px;height:54px;border-radius:15px;display:block;margin-bottom:14px;box-shadow:0 8px 30px rgba(79,209,165,.35)}
+  .authcard h1{font-size:1.5rem;margin:0 0 4px;letter-spacing:-.02em}
+  .authcard .sub{color:#9aa7bd;margin:0 0 20px;font-size:.9rem}
+  .authcard label{display:block;font-size:.78rem;color:#9aa7bd;margin:14px 0 5px;text-transform:uppercase;letter-spacing:.06em}
+  .authcard input{width:100%;box-sizing:border-box;padding:13px 15px;border-radius:12px;border:1px solid rgba(255,255,255,.12);background:rgba(255,255,255,.05);color:#fff;font-size:1rem;outline:none;transition:border-color .2s,box-shadow .2s}
+  .authcard input:focus{border-color:#4fd1a5;box-shadow:0 0 0 3px rgba(79,209,165,.15)}
+  .authcard .btn{width:100%;margin-top:22px;padding:14px;border:none;border-radius:12px;background:linear-gradient(135deg,#4fd1a5,#2ea88a);color:#06251c;font-weight:700;font-size:1rem;cursor:pointer;transition:transform .15s,box-shadow .2s,opacity .2s}
+  .authcard .btn:hover{transform:translateY(-1px);box-shadow:0 10px 30px rgba(79,209,165,.35)}
+  .authcard .btn:disabled{opacity:.55;cursor:default;transform:none;box-shadow:none}
+  .mode-tag{display:inline-flex;align-items:center;gap:7px;font-size:.72rem;font-weight:700;letter-spacing:.08em;text-transform:uppercase;padding:5px 12px;border-radius:99px;margin-bottom:14px}
+  .mode-tag.login{background:rgba(79,140,255,.15);color:#8fb8ff;border:1px solid rgba(79,140,255,.35)}
+  .mode-tag.register{background:rgba(79,209,165,.13);color:#7fe3c0;border:1px solid rgba(79,209,165,.4);animation:pulse 1.6s ease-in-out infinite}
+  @keyframes pulse{0%,100%{box-shadow:0 0 0 0 rgba(79,209,165,.35)}50%{box-shadow:0 0 0 7px rgba(79,209,165,0)}}
+  .alt{text-align:center;margin-top:16px;font-size:.85rem;color:#9aa7bd}
+  .alt a{color:#4fd1a5}
+  .fine{margin-top:18px;font-size:.72rem;color:#6b7688;text-align:center}
+  #msg{margin-top:14px}
+  .c{padding:11px 13px;border-radius:10px;font-size:.85rem}
+  .amb{background:rgba(255,159,67,.12);border:1px solid rgba(255,159,67,.35);color:#ffd9a8}
+  .dangerbox{background:rgba(255,107,107,.12);border:1px solid rgba(255,107,107,.35);color:#ffb4b4}
+  .ok{background:rgba(79,209,165,.12);border:1px solid rgba(79,209,165,.35);color:#8ff0d2}
+  .hidden{display:none!important}
+</style></head><body>
+<div class="orb a"></div><div class="orb b"></div>
+<div class="auth-wrap">
   <div class="authcard">
-    <h1>Welcome back</h1>
-    <p class="sub">Sign in to your recovery dashboard.</p>
-    <label>Email<input type="email" id="em" autocomplete="email" placeholder="you@example.com"></label>
-    <label>Password<input type="password" id="pw" autocomplete="current-password" placeholder="Your password"></label>
-    <button id="go" class="btn">Sign in</button>
+    <svg class="mk" viewBox="0 0 512 512"><rect width="512" height="512" rx="110" fill="#1d1d20"/><path d="M96 256h60l30-90 50 180 40-130 24 40h116" fill="none" stroke="#4fd1a5" stroke-width="34" stroke-linecap="round" stroke-linejoin="round"/><circle cx="380" cy="140" r="34" fill="#ff9f43"/></svg>
+    <span class="mode-tag login" id="modeTag">Checking account…</span>
+    <h1 id="title">Welcome back</h1>
+    <p class="sub" id="sub">One account for all your devices — your data follows you via Google Drive backup.</p>
+    <label>Username<input type="text" id="un" autocomplete="username" placeholder="e.g. sara_k" maxlength="20"></label>
+    <div id="pwFields">
+      <label>Password<input type="password" id="pw" autocomplete="current-password" placeholder="Your password"></label>
+      <label id="pw2Wrap" class="hidden">Confirm password<input type="password" id="pw2" autocomplete="new-password" placeholder="Repeat password"></label>
+      <label id="nameWrap" class="hidden">Display name <small style="text-transform:none;letter-spacing:0">(optional)</small><input type="text" id="nm" autocomplete="name" placeholder="Sara Khan"></label>
+    </div>
+    <label id="tosWrap" class="check hidden" style="display:flex;gap:8px;align-items:flex-start;margin-top:14px;font-size:.8rem;color:#9aa7bd;text-transform:none;letter-spacing:0"><input type="checkbox" id="tos" style="margin-top:2px"> I agree to the <a href="legal.html" style="color:#4fd1a5">Terms of Use &amp; Privacy Policy</a></label>
+    <button id="go" class="btn" disabled>Continue</button>
     <div id="msg"></div>
-    <p class="alt">New to RecoveryOS? <a href="register.html">Create an account</a></p>
     <p class="alt"><a href="#" id="local">Continue in local-only mode</a> <small>(data stays on this device)</small></p>
-    <p class="fine">By signing in you agree to the <a href="legal.html">Terms &amp; Privacy</a>.</p>
+    <p class="fine">By continuing you agree to the <a href="legal.html" style="color:#8fb8ff">Terms &amp; Privacy</a>. Email is only needed if you connect Google Drive backup — inside the app.</p>
   </div>
-</main>
-<footer class="foot"><span>RecoveryOS — not a medical device.</span><span><a href="legal.html">Legal</a> · <a href="index.html">Home</a></span></footer>
+</div>
+<footer class="foot" style="color:#6b7688"><span>RecoveryOS — not a medical device.</span><span><a href="legal.html" style="color:#6b7688">Legal</a> · <a href="index.html" style="color:#6b7688">Home</a></span></footer>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-auth-compat.js"></script>
 <script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>

@@ -8,6 +8,7 @@ import { Card } from '../components/ui';
 import { analyzeText, rebuildAutoAlerts, allFindings } from '../analyze';
 import { ensurePush, syncPush, removePush } from '../push';
 import { AI_PROVIDERS, getAiKeys, setAiKey } from '../ai';
+import { driveReady, driveConnected, driveInfo, onDriveChange, connectDrive, backupNow, checkRemoteBackup, restoreBackup } from '../drive';
 
 const DEMO = [
   { name: '(demo) Discharge summary.txt', text: `DISCHARGE SUMMARY — General Hospital. Patient: 58-year-old with type 2 diabetes mellitus, hypertension and high cholesterol. Current medications: Metformin 500 mg twice daily with food, Lisinopril 10 mg every morning, Atorvastatin 20 mg at night, Omeprazole 20 mg before breakfast for acid reflux. Advise: check blood sugar daily, avoid NSAIDs such as ibuprofen, attend BP monitoring clinic in 2 weeks, seek urgent care for chest pain or very high fever.` },
@@ -22,6 +23,69 @@ function loadDemo() {
     const all = [...docs, ...(s.docs || [])];
     return { docs: all, alerts: [...rebuildAutoAlerts(all), ...(s.alerts || []).filter(a => a.kind !== 'auto')] };
   });
+}
+
+function DriveCard() {
+  const S = useStore();
+  const [busy, setBusy] = useState(false);
+  const [msg, setMsg] = useState('');
+  const [tick, setTick] = useState(0);
+  useEffect(() => onDriveChange(() => setTick(t => t + 1)), []);
+  const live = driveConnected(), email = driveInfo().email || S.settings?.driveEmail || '';
+  const flagged = !!S.settings?.driveConnected;
+
+  async function connect() {
+    setBusy(true); setMsg('');
+    try {
+      const em = await connectDrive();
+      setMsg('Connected' + (em ? ' as ' + em : '') + ' — your data now backs up to Google Drive automatically.');
+      try {
+        const remote = await checkRemoteBackup();
+        if (remote && remote.ts && remote.ts > Date.now() - 864e5) await backupNow();
+      } catch (e) {}
+    } catch (e) { setMsg(e.message || 'Could not connect to Google Drive.'); }
+    setBusy(false); setTick(t => t + 1);
+  }
+  async function doBackup() {
+    setBusy(true); setMsg('');
+    try { await backupNow(); setMsg('Backup saved to your Google Drive just now.'); }
+    catch (e) { setMsg('Backup failed: ' + (e.message || e)); }
+    setBusy(false);
+  }
+  async function doRestore() {
+    setBusy(true); setMsg('');
+    try {
+      const remote = await checkRemoteBackup();
+      if (!remote || !remote.data) { setMsg('No backup found in your Drive yet.'); setBusy(false); return; }
+      const when = new Date(remote.ts || 0).toLocaleString();
+      if (!confirm('Restore the Drive backup from ' + when + '? This replaces the data on this device.')) { setBusy(false); return; }
+      await restoreBackup();
+    } catch (e) { setMsg('Restore failed: ' + (e.message || e)); setBusy(false); }
+  }
+
+  return (
+    <Card title="Google Drive backup" sub="your data lives in YOUR Drive — restores on any device you sign into">
+      {!driveReady() ? (
+        <p className="muted">Drive backup isn't configured on this build yet — the developer needs to add a Google OAuth client ID. Everything still syncs via Firebase when you're logged in.</p>
+      ) : (
+        <>
+          <p className="muted" style={{ fontSize: '.85rem' }}>
+            {live ? <>Connected{email ? ' as ' + email : ''} — backups run automatically.</> : flagged ? 'Was connected before — tap reconnect (Google tokens expire).' : 'Connect once — RecoveryOS saves a RecoveryOS-Backup.json file to your Drive and keeps it updated.'}
+          </p>
+          {S.settings?.driveLastBackup && <p className="muted" style={{ fontSize: '.78rem' }}>Last backup: {new Date(S.settings.driveLastBackup).toLocaleString()}</p>}
+          <div className="row-gap">
+            {!live && <button className="btn primary" onClick={connect} disabled={busy}>{busy ? 'Working…' : 'Connect Google Drive'}</button>}
+            {live && <>
+              <button className="btn" onClick={doBackup} disabled={busy}>Backup now</button>
+              <button className="btn ghost" onClick={doRestore} disabled={busy}>Restore from Drive</button>
+            </>}
+          </div>
+          {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
+          <p className="muted" style={{ fontSize: '.76rem', marginTop: 8 }}>Only the file RecoveryOS-Backup.json is touched — the app cannot see anything else in your Drive. Re-login on any device → reconnect Drive → Restore, and everything comes back.</p>
+        </>
+      )}
+    </Card>
+  );
 }
 
 function NotifStatus() {
@@ -217,6 +281,8 @@ export default function MenuPage({ go }) {
         </div>
         {syncMsg && <p className="muted">{syncMsg}</p>}
       </Card>
+
+      <DriveCard />
 
       <Card title="My conditions" sub="add conditions yourself — they personalise the diet plan, food ratings, prevention card and doctor summary even without documents">
         <div className="row-gap" style={{ marginTop: 0 }}>

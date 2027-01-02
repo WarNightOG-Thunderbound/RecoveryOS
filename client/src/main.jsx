@@ -5,6 +5,7 @@ import App from './App';
 import { auth, FB_ENABLED } from './firebase';
 import { bindUser, localMode, getState } from './store';
 import { ensurePush, syncPush } from './push';
+import { initDrive, autoBackupTick, driveConnected, checkRemoteBackup, restoreBackup } from './drive';
 import './styles.css';
 
 function Splash() {
@@ -36,6 +37,16 @@ function Gate() {
       // populate S.user with profile
       import('./store').then(m => m.pull && m.pull());
       setReady(true);
+      // Drive backup: silent reconnect + offer restore if cloud copy is newer
+      initDrive().then(async () => {
+        if (!driveConnected()) return;
+        try {
+          const remote = await checkRemoteBackup();
+          if (remote && remote.ts && remote.ts > (getState()._cts || 0) + 30000) {
+            if (confirm('Found a newer RecoveryOS backup in your Google Drive (' + new Date(remote.ts).toLocaleString() + '). Restore it to this device?')) await restoreBackup();
+          }
+        } catch (e) {}
+      });
     });
   }, []);
 
@@ -66,6 +77,9 @@ setInterval(() => {
     S.settings?.notify !== false ? S.settings?.checkinTime || '09:00' : null]);
   if (sig !== S._pushSig) { S._pushSig = sig; syncPush(); }
 }, 30000);
+
+// auto-backup to Google Drive every 60s when connected and data changed
+setInterval(() => { autoBackupTick().catch(() => {}); }, 60000);
 
 // PWA
 if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('/sw.js').catch(() => {}));
