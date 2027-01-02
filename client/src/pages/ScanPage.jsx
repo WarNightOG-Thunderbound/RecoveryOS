@@ -213,11 +213,12 @@ async function analyzeFace(file) {
    Sample forehead + cheeks ~30fps for 25s, bandpass 0.7–3.3Hz, spectral peak. */
 const HR_SECONDS = 25;
 
-function measureFaceHR(video, isCancelled) {
+function measureFaceHR(video, isCancelled, onProgress) {
   const c = document.createElement('canvas'), x = c.getContext('2d', { willReadFrequently: true });
   c.width = 160; c.height = 120;
   const samples = [];
   let box = null, lastDet = 0, t0 = null, raf = 0, done = false;
+  let lastProg = -1, ticks = 0, seen = 0;
   const finish = res => { done = true; cancelAnimationFrame(raf); res(); };
   return new Promise(resolve => {
     const tick = now => {
@@ -250,6 +251,8 @@ function measureFaceHR(video, isCancelled) {
           samples.push({ t: el, g: n ? sum / n : null, w: bw });
         }
       }
+      ticks++; if (box) seen++;
+      if (onProgress && el - lastProg >= 0.25) { lastProg = el; onProgress(el, box ? 1 : 0, seen / Math.max(ticks, 1)); }
       if (el < HR_SECONDS) raf = requestAnimationFrame(tick); else finish(resolve);
     };
     raf = requestAnimationFrame(tick);
@@ -320,7 +323,10 @@ export default function ScanPage() {
   const [hrBusy, setHrBusy] = useState(false);
   const [hrProg, setHrProg] = useState(0);
   const [hrResult, setHrResult] = useState(null);
+  const [hrStatus, setHrStatus] = useState('');
   const hrCancel = useRef(false);
+  const hrVideoRef = useRef();
+  const lastHrStatus = useRef('');
 
   const scans = S.scans || [];
   const results = S.tests || [];
@@ -350,6 +356,7 @@ export default function ScanPage() {
     streamRef.current?.getTracks().forEach(t => t.stop());
     streamRef.current = null; setCamOn(false);
     if (videoRef.current) videoRef.current.srcObject = null;
+    if (hrVideoRef.current) hrVideoRef.current.srcObject = null;
   }
   async function checkFrame() {
     const v = videoRef.current;
@@ -434,7 +441,7 @@ export default function ScanPage() {
 
   /* ---- heart rate via face rPPG ---- */
   async function startHr() {
-    setErr(''); setHrResult(null); setHrProg(0); setHrBusy(true); hrCancel.current = false;
+    setErr(''); setHrResult(null); setHrProg(0); setHrBusy(true); hrCancel.current = false; setHrStatus('Starting camera…'); lastHrStatus.current = '';
     let ownStream = false;
     try {
       if (!streamRef.current || !videoRef.current?.srcObject) {
@@ -445,12 +452,18 @@ export default function ScanPage() {
         videoRef.current.srcObject = stream;
         await videoRef.current.play();
         await loadModels();
+        await new Promise(r => setTimeout(r, 80));
+        if (hrVideoRef.current) { hrVideoRef.current.srcObject = stream; hrVideoRef.current.play().catch(() => {}); }
       } else {
         await loadModels();
+        if (hrVideoRef.current && streamRef.current) { hrVideoRef.current.srcObject = streamRef.current; hrVideoRef.current.play().catch(() => {}); }
       }
       // progress ticker
       const progTimer = setInterval(() => setHrProg(p => Math.min(HR_SECONDS, p + 1)), 1000);
-      const samples = await measureFaceHR(videoRef.current, () => hrCancel.current);
+      const samples = await measureFaceHR(videoRef.current, () => hrCancel.current, (el, face, cov) => {
+        const s = !face ? 'Searching for face — centre yourself in the frame' : cov < 0.6 ? 'Face found — keep it centred and still' : 'Face locked — hold still, measuring pulse';
+        if (s !== lastHrStatus.current) { lastHrStatus.current = s; setHrStatus(s); }
+      });
       clearInterval(progTimer);
       // two independent estimators: spectral reader + trained PPG engine (ppg_combined).
       // They only agree -> show fused number (93% within 5 BPM on unseen test data).
@@ -659,8 +672,9 @@ export default function ScanPage() {
           </>
         ) : (
           <>
-            <div className="metric-row"><span>Measuring…</span><div className="mbar"><i style={{ width: (hrProg / HR_SECONDS * 100) + '%' }} /></div><b>{hrProg}s / {HR_SECONDS}s</b></div>
-            <p className="muted" style={{ fontSize: '.8rem' }}>Stay still, chin level, eyes on the camera.</p>
+            <video ref={hrVideoRef} playsInline muted autoPlay style={{ width: '100%', maxHeight: 220, objectFit: 'cover', borderRadius: 10, transform: 'scaleX(-1)', background: '#000', display: 'block' }} />
+            <div className="metric-row" style={{ marginTop: 10 }}><span>Measuring…</span><div className="mbar"><i style={{ width: (hrProg / HR_SECONDS * 100) + '%' }} /></div><b>{hrProg}s / {HR_SECONDS}s</b></div>
+            <p className="muted" style={{ fontSize: '.8rem' }}>{hrStatus || 'Stay still, chin level, eyes on the camera.'}</p>
             <button className="btn ghost" onClick={cancelHr}><X size={14} /> Cancel</button>
           </>
         )}
