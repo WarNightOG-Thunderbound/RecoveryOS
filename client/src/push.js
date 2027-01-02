@@ -6,7 +6,7 @@ import { getState } from './store';
 
 // ---- CONFIG -------------------------------------------------------------
 // Paste your deployed worker URL here after `wrangler deploy`.
-export const WORKER_URL = 'https://recoveryos-push.warnightog-thunderbound.workers.dev';
+export const WORKER_URL = 'https://healthnosis-push.warnightog-thunderbound.workers.dev';
 export const VAPID_PUBLIC = 'BB9KbxddR3cAd3RN9YNBPHG7t58KoqQ4uwUO3jCfzXPErUGGu2zFUvgqXIPY2jbHc3jY27UYQBTXjjImQMhGND8';
 // -------------------------------------------------------------------------
 

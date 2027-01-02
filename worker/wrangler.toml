@@ -1,4 +1,4 @@
-name = "recoveryos-push"
+name = "healthnosis-push"
 main = "src/index.js"
 compatibility_date = "2025-01-01"
 

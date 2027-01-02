@@ -1,8 +1,10 @@
 {
-  "name": "healthnosis-push-worker",
+  "name": "healthnosis-push",
   "private": true,
   "version": "1.0.0",
-  "scripts": { "deploy": "wrangler deploy" },
+  "scripts": {
+    "deploy": "wrangler deploy"
+  },
   "dependencies": {
     "@block65/webcrypto-web-push": "2.0.0",
     "jose": "^5.9.6"
