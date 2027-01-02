@@ -1,10 +1,37 @@
 // Document text extraction (lazy CDN libs), analysis, and web research.
 import { CONDS, MEDS } from './knowledge';
+import { askAI, askAIVision } from './ai';
 import { today } from './store';
 
 const enc = encodeURIComponent;
 const loadJS = src => new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); });
 const jget = async u => { const r = await fetch(u); if (!r.ok) throw Error(r.status); return r.json(); };
+
+// image file -> JPEG data URL for the vision model
+function fileToDataUrl(file, maxW = 1400) {
+  return new Promise((res, rej) => {
+    const img = new Image();
+    img.onload = () => {
+      const k = Math.min(1, maxW / img.width);
+      const c = document.createElement('canvas');
+      c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+      c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+      res(c.toDataURL('image/jpeg', 0.85));
+    };
+    img.onerror = rej;
+    img.src = URL.createObjectURL(file);
+  });
+}
+
+// vision-model transcription — handles handwriting that Tesseract cannot
+async function visionTranscribe(file) {
+  const dataUrl = await fileToDataUrl(file);
+  return askAIVision(
+    'Transcribe ALL text visible in this medical document — including handwriting, prescriptions, doctor notes and lab values. Output plain text only, keep line structure. If a word is uncertain write your best guess. Do NOT add commentary or explanation.',
+    dataUrl,
+    { system: 'You are an expert OCR engine for medical documents. Transcribe faithfully — printed text, handwriting, signatures area (write [signature] if illegible), stamps. Never invent text that is not visible.', maxTokens: 2500 }
+  );
+}
 
 export async function extractText(file) {
   const name = file.name.toLowerCase();
@@ -20,12 +47,45 @@ export async function extractText(file) {
       const tc = await pg.getTextContent();
       out += tc.items.map(it => it.str).join(' ') + '\n';
     }
+    // scanned/image-only PDF (no text layer)? render pages and vision-transcribe
+    if (out.trim().length < 40 && pdf.numPages > 0) {
+      try {
+        const parts = [];
+        for (let i = 1; i <= Math.min(pdf.numPages, 5); i++) {
+          const pg = await pdf.getPage(i);
+          const vp = pg.getViewport({ scale: 1.5 });
+          const cv = document.createElement('canvas');
+          cv.width = vp.width; cv.height = vp.height;
+          await pg.render({ canvasContext: cv.getContext('2d'), viewport: vp }).promise;
+          const blob = await new Promise(r => cv.toBlob(r, 'image/jpeg', 0.85));
+          if (blob) { const t = await visionTranscribe(new File([blob], 'page' + i + '.jpg')); if (t) parts.push(t); }
+        }
+        const joined = parts.join('\n').trim();
+        if (joined.length > out.trim().length) return joined;
+      } catch (e) {}
+    }
     return out;
   }
   if (/\.(jpe?g|png|webp|bmp)$/.test(name)) {
-    await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
-    const r = await window.Tesseract.recognize(file, 'eng');
-    return r.data.text || '';
+    // 1) fast private OCR first
+    try {
+      await loadJS('https://cdn.jsdelivr.net/npm/tesseract.js@5/dist/tesseract.min.js');
+      const r = await window.Tesseract.recognize(file, 'eng');
+      const txt = (r.data && r.data.text || '').trim();
+      const conf = r.data && r.data.confidence || 0;
+      if (txt.length >= 40 && conf >= 50) return txt;
+      // 2) poor/garbled/handwriting → vision AI transcription
+      try {
+        const v = await visionTranscribe(file);
+        if (v && v.trim().length > txt.length) return v.trim();
+      } catch (e) {}
+      return txt;
+    } catch (e) {
+      // Tesseract failed entirely — go straight to vision
+      const v = await visionTranscribe(file);
+      if (v) return v.trim();
+      throw e;
+    }
   }
   throw Error('Unsupported file type — use PDF, TXT, MD, or a photo (JPG/PNG).');
 }
@@ -56,6 +116,25 @@ export async function analyzeDoc(doc, onProgress) {
   if (!d.text && d._file) d.text = await extractText(d._file);
   else if (!d.text) throw Error('Original file is gone (files are not kept after reload). Re-upload the document.');
   d.a = analyzeText(d.text);
+  // AI supplement: catch medication/condition names the keyword tables miss
+  // (common with handwriting transcripts and unfamiliar drug names)
+  try {
+    const ai = await askAI(
+      'From this medical document, list items explicitly written. Reply with ONLY lines in this format:\nMED: <generic drug name>\nCOND: <condition/diagnosis>\nDo not invent anything not in the text. If none, reply NONE.\n\nDocument text:\n"""\n' + d.text.slice(0, 6000) + '\n"""',
+      { system: 'You extract structured facts from medical documents. Output only MED:/COND: lines or NONE.', maxTokens: 300 }
+    );
+    if (ai && !/^none$/im.test(ai.trim())) {
+      const have = n => d.a.conds.some(c => c.n.toLowerCase() === n.toLowerCase()) || d.a.meds.some(m => m.n.toLowerCase() === n.toLowerCase());
+      for (const line of ai.split('\n')) {
+        const mm = line.match(/^\s*(MED|COND):\s*(.+)$/i);
+        if (!mm) continue;
+        const name = mm[2].replace(/[*_`]/g, '').split(/[,(]/)[0].trim().slice(0, 60);
+        if (name.length < 3 || have(name)) continue;
+        const entry = { n: name, red: [], avoid: [], take: [] };
+        if (mm[1].toUpperCase() === 'MED') d.a.meds.push(entry); else d.a.conds.push(entry);
+      }
+    }
+  } catch (e) {}
   onProgress && onProgress('research');
   d.research = d.research || {};
   const terms = [...d.a.conds.map(c => c.wiki || c.n), ...d.a.meds.map(m => m.n)].slice(0, 3);
