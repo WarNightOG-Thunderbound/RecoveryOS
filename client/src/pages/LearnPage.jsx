@@ -307,8 +307,8 @@ export default function LearnPage() {
         <p className="muted" style={{ fontSize: '.76rem', marginTop: 10 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> Videos come from YouTube search — check the channel's credibility before following medical advice in any video.</p>
       </Card>
 
-      {/* MaHaHealthHub — infinite-scroll health news */}
-      <Card title="MaHaHealthHub" sub={condNames.length ? 'personalised for: ' + condNames.join(', ') + ' — scroll for more' : 'general health news — add conditions in Menu for a personalised feed. Scroll, it keeps loading.'}>
+      {/* Healthnosis — infinite-scroll health news */}
+      <Card title="Healthnosis" sub={condNames.length ? 'personalised for: ' + condNames.join(', ') + ' — scroll for more' : 'general health news — add conditions in Menu for a personalised feed. Scroll, it keeps loading.'}>
         {feedState === 'loading' && newsItems.length === 0 && <Skeleton lines={4} />}
         {feedState === 'error' && newsItems.length === 0 && <Empty text="News feed unavailable right now — check your connection and retry." />}
         {newsItems.length > 0 && (
@@ -330,7 +330,7 @@ export default function LearnPage() {
         {feedState !== 'loading' && newsItems.length === 0 && <div ref={sentinelRef} style={{ height: 1 }} />}
         {feedState === 'more' && newsItems.length === 0 && <p className="muted" style={{ textAlign: 'center', fontSize: '.8rem' }}>Loading more stories…</p>}
         {feedState !== 'loading' && newsItems.length === 0 && <Empty text="No recent news found — pull down topics by adding conditions in Menu." />}
-        <p className="muted" style={{ fontSize: '.76rem', marginTop: 12 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> MaHaHealthHub pulls live from Google News RSS — personalised to your conditions first, then general health topics as you scroll. Headlines link to the original publisher — always check the source before acting on health news.</p>
+        <p className="muted" style={{ fontSize: '.76rem', marginTop: 12 }}><ShieldCheck size={12} style={{ verticalAlign: -1 }} /> Healthnosis pulls live from Google News RSS — personalised to your conditions first, then general health topics as you scroll. Headlines link to the original publisher — always check the source before acting on health news.</p>
       </Card>
     </div>
   );

@@ -70,7 +70,7 @@ function DriveCard() {
       ) : (
         <>
           <p className="muted" style={{ fontSize: '.85rem' }}>
-            {live ? <>Connected{email ? ' as ' + email : ''} — backups run automatically.</> : flagged ? 'Was connected before — tap reconnect (Google tokens expire).' : 'Connect once — MaHaHealthHub saves a MaHaHealthHub-Backup.json file to your Drive and keeps it updated.'}
+            {live ? <>Connected{email ? ' as ' + email : ''} — backups run automatically.</> : flagged ? 'Was connected before — tap reconnect (Google tokens expire).' : 'Connect once — Healthnosis saves a Healthnosis-Backup.json file to your Drive and keeps it updated.'}
           </p>
           {S.settings?.driveLastBackup && <p className="muted" style={{ fontSize: '.78rem' }}>Last backup: {new Date(S.settings.driveLastBackup).toLocaleString()}</p>}
           <div className="row-gap">
@@ -81,7 +81,7 @@ function DriveCard() {
             </>}
           </div>
           {msg && <p className="muted" style={{ marginTop: 8 }}>{msg}</p>}
-          <p className="muted" style={{ fontSize: '.76rem', marginTop: 8 }}>Only the file MaHaHealthHub-Backup.json is touched — the app cannot see anything else in your Drive. Re-login on any device → reconnect Drive → Restore, and everything comes back.</p>
+          <p className="muted" style={{ fontSize: '.76rem', marginTop: 8 }}>Only the file Healthnosis-Backup.json is touched — the app cannot see anything else in your Drive. Re-login on any device → reconnect Drive → Restore, and everything comes back.</p>
         </>
       )}
     </Card>
@@ -123,7 +123,7 @@ function NotifStatus() {
           <p><b>Your browser blocked notifications.</b> It won't ask again — enable them manually:</p>
           <ul style={{ margin: '6px 0 0 18px', fontSize: '.85rem' }}>
             <li><b>Android (Chrome):</b> tap the lock/tune icon left of the address bar → Permissions → Notifications → Allow. Or: Chrome menu ⋮ → Site settings → Notifications.</li>
-            <li><b>iPhone (Safari):</b> Settings → Notifications → MaHaHealthHub → Allow. If installed to home screen, use Settings → MaHaHealthHub.</li>
+            <li><b>iPhone (Safari):</b> Settings → Notifications → Healthnosis → Allow. If installed to home screen, use Settings → Healthnosis.</li>
             <li><b>Windows (Chrome/Edge):</b> click the lock icon in the address bar → Site settings → Notifications → Allow.</li>
             <li><b>Mac:</b> System Settings → Notifications → find the browser → allow.</li>
           </ul>
@@ -193,19 +193,19 @@ function doctorSummary() {
     'ACTIVE ALERTS', ...(S.alerts || []).filter(a => a.on !== false).map(a => '- [' + a.sev + '] ' + a.text), '',
     'UPCOMING APPOINTMENTS', ...(S.appts || []).filter(a => a.dt >= today()).sort((a, b) => a.dt.localeCompare(b.dt)).map(a => '- ' + a.dt.replace('T', ' ') + ': ' + a.title), '',
     'RECENT CHECK-INS (last 7)', ...(S.journal || []).slice(0, 7).map(j => '- ' + j.d + ': pain ' + j.pain + '/10, mood ' + ['Rough','Okay','Good','Great'][j.mood] + ', energy ' + ['Drained','Low','Steady','Good','Energetic'][j.energy] + ', sleep ' + j.sleep + 'h' + (j.notes ? ' — ' + j.notes : '')),
-    '', 'Prepared by MaHaHealthHub — personal recovery companion. Not medical advice.',
+    '', 'Prepared by Healthnosis — personal recovery companion. Not medical advice.',
   ];
   const b = new Blob([lines.join('\n')], { type: 'text/plain' });
   const a = document.createElement('a'); a.href = URL.createObjectURL(b);
-  a.download = 'recoveryos-summary-' + today() + '.txt'; a.click(); URL.revokeObjectURL(a.href);
+  a.download = 'healthnosis-summary-' + today() + '.txt'; a.click(); URL.revokeObjectURL(a.href);
 }
 function printSummary() {
   const S = getStateSafe();
   const f = allFindings(S.docs || []);
   const esc = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;');
   const sec = (t, items) => '<h2>' + esc(t) + '</h2><ul>' + (items.length ? items.map(i => '<li>' + esc(i) + '</li>').join('') : '<li>none</li>') + '</ul>';
-  const html = '<!doctype html><html><head><meta charset="utf-8"><title>MaHaHealthHub doctor summary</title><style>body{font:14px/1.5 system-ui;max-width:700px;margin:30px auto;color:#111}h1{font-size:1.3rem}h2{font-size:1rem;margin-top:20px;border-bottom:1px solid #ccc}li{margin:3px 0}</style></head><body>' +
-    '<h1>MaHaHealthHub — Doctor Summary</h1><p>Generated ' + new Date().toLocaleString() + '</p>' +
+  const html = '<!doctype html><html><head><meta charset="utf-8"><title>Healthnosis doctor summary</title><style>body{font:14px/1.5 system-ui;max-width:700px;margin:30px auto;color:#111}h1{font-size:1.3rem}h2{font-size:1rem;margin-top:20px;border-bottom:1px solid #ccc}li{margin:3px 0}</style></head><body>' +
+    '<h1>Healthnosis — Doctor Summary</h1><p>Generated ' + new Date().toLocaleString() + '</p>' +
     sec('Patient', [(S.user?.name || '') + (S.user?.username ? ' (@' + S.user.username + ')' : '')]) +
     sec('Conditions found in documents', f.conds.map(c => c.n)) +
     sec('Self-declared conditions', S.conds || []) +
@@ -214,7 +214,7 @@ function printSummary() {
     sec('Upcoming appointments', (S.appts || []).filter(a => a.dt >= today()).sort((a, b) => a.dt.localeCompare(b.dt)).map(a => a.dt.replace('T', ' ') + ': ' + a.title)) +
     sec('Latest vitals', ['bp', 'weight', 'sugar'].map(t => { const v = (S.vitals || []).find(x => x.type === t); return v ? { bp: 'Blood pressure', weight: 'Weight', sugar: 'Blood sugar' }[t] + ': ' + (v.type === 'bp' ? v.sys + '/' + v.dia : v.val + (v.type === 'weight' ? ' kg' : ' mg/dL')) + ' (' + v.d + ')' : null; }).filter(Boolean)) +
     sec('Recent check-ins (last 7)', (S.journal || []).slice(0, 7).map(j => j.d + ': pain ' + j.pain + '/10, mood ' + ['Rough', 'Okay', 'Good', 'Great'][j.mood] + ', energy ' + ['Drained', 'Low', 'Steady', 'Good', 'Energetic'][j.energy] + ', sleep ' + j.sleep + 'h' + (j.notes ? ' — ' + j.notes : ''))) +
-    '<p><small>Prepared by MaHaHealthHub — personal recovery companion. Not medical advice.</small></p></body></html>';
+    '<p><small>Prepared by Healthnosis — personal recovery companion. Not medical advice.</small></p></body></html>';
   const w = window.open('', '_blank');
   w.document.write(html); w.document.close(); w.focus(); setTimeout(() => w.print(), 400);
 }
@@ -243,7 +243,7 @@ export default function MenuPage({ go }) {
     r.onload = () => { try {
       const d = JSON.parse(r.result);
       if (!d || !Array.isArray(d.docs)) throw 0;
-      if (confirm('Replace all MaHaHealthHub data?')) { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, d, { docs: d.docs || [], alerts: d.alerts || [] }); localStorage.setItem('on1', JSON.stringify(S)); location.reload(); }
+      if (confirm('Replace all Healthnosis data?')) { Object.keys(S).forEach(k => delete S[k]); Object.assign(S, d, { docs: d.docs || [], alerts: d.alerts || [] }); localStorage.setItem('on1', JSON.stringify(S)); location.reload(); }
     } catch (x) { alert('Not a valid backup.'); } };
     r.readAsText(f);
   }
@@ -371,7 +371,7 @@ export default function MenuPage({ go }) {
       </Card>
 
       <Card title="Install app">
-        <p className="muted">Install MaHaHealthHub for fullscreen use and reliable reminders.</p>
+        <p className="muted">Install Healthnosis for fullscreen use and reliable reminders.</p>
         <p className="muted">Android/Chrome: browser menu → Install app. iPhone/iPad: Share → Add to Home Screen.</p>
       </Card>
 

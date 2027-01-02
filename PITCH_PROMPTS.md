@@ -1,4 +1,4 @@
-# RecoveryOS — 21 Detailed Video Prompts (3:30 pitch)
+# Healthnosis — 21 Detailed Video Prompts (3:30 pitch)
 
 **How to use:** Each prompt is self-contained — Flow/Veo does NOT remember previous generations, so every prompt repeats the full style. Paste the whole block. Upload your UI screenshot as the start frame if the prompt says "with UI screenshot" — the prompts are also written to work WITHOUT one (they describe abstract glass UI panels), so a screenshot just makes it more accurate.
 

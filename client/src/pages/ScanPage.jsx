@@ -514,7 +514,7 @@ export default function ScanPage() {
     const csv = rows.map(r => r.map(c => '"' + String(c).replace(/"/g, '""') + '"').join(',')).join('\n');
     const b = new Blob([csv], { type: 'text/csv' });
     const a = document.createElement('a'); a.href = URL.createObjectURL(b);
-    a.download = 'recoveryos-records-' + today() + '.csv'; a.click(); URL.revokeObjectURL(a.href);
+    a.download = 'healthnosis-records-' + today() + '.csv'; a.click(); URL.revokeObjectURL(a.href);
   }
 
   /* quiz view */
@@ -613,7 +613,7 @@ export default function ScanPage() {
             <p><b>Camera access is blocked.</b> Your browser won't ask again — enable it manually, then tap <b>Try camera again</b>:</p>
             <ul style={{ margin: '6px 0 0 18px', fontSize: '.85rem' }}>
               <li><b>Android (Chrome):</b> tap the lock/tune icon left of the address bar → Permissions → Camera → Allow.</li>
-              <li><b>iPhone (Safari):</b> Settings → Safari → Camera → Allow (or Settings → MaHaHealthHub if installed).</li>
+              <li><b>iPhone (Safari):</b> Settings → Safari → Camera → Allow (or Settings → Healthnosis if installed).</li>
               <li><b>Windows (Chrome/Edge):</b> lock icon in the address bar → Site settings → Camera → Allow.</li>
             </ul>
             <div className="row-gap" style={{ marginTop: 10 }}>

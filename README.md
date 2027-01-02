@@ -1,4 +1,4 @@
-# RecoveryOS (hackathon research prototype, NOT a medical device)
+# Healthnosis (hackathon research prototype, NOT a medical device)
 
 ## Run the app
 `app/index.html` is the whole app: code and wound model are inside it. No server or API key.

@@ -1,12 +1,12 @@
-// MaHaHealthHub service worker — runtime cache for the whole site.
-const CACHE = 'orangnight-web-v6';
+// Healthnosis service worker — runtime cache for the whole site.
+const CACHE = 'healthnosis-web-v1';
 self.addEventListener('install', e => self.skipWaiting());
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== CACHE).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 // Web Push: show notification even when the app is closed.
 self.addEventListener('push', e => {
   let d = {};
   try { d = e.data ? e.data.json() : {}; } catch (err) { d = { body: e.data && e.data.text() }; }
-  e.waitUntil(self.registration.showNotification(d.title || 'MaHaHealthHub', {
+  e.waitUntil(self.registration.showNotification(d.title || 'Healthnosis', {
     body: d.body || '', icon: d.icon || '/icon.svg', badge: '/icon.svg',
     tag: d.tag || 'ros', renotify: true, data: { url: d.url || '/app/' },
   }));

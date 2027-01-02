@@ -2,7 +2,7 @@
 // Uses Google Identity Services token client + Drive API v3 with drive.file scope
 // (app can only see files it created — nothing else in the user's Drive).
 // Layout in the user's Drive:
-//   MaHaHealthHub/
+//   Healthnosis/
 //     backup.json          full state snapshot (used for restore)
 //     profile.json         profile + account info
 //     settings.json        app settings
@@ -29,9 +29,10 @@ import { getState, setState } from './store';
 import { GOOGLE_CLIENT_ID } from './firebase.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FOLDER_NAME = 'MaHaHealthHub';
+const FOLDER_NAME = 'Healthnosis';
 const BACKUP_NAME = 'backup.json';
 const LEGACY_NAME = 'MaHaHealthHub-Backup.json';
+const OLD_FOLDER_NAME = 'MaHaHealthHub';
 const GIS = 'https://accounts.google.com/gsi/client';
 
 let tokenClient = null, accessToken = null, tokenExp = 0, driveEmail = null;
@@ -114,10 +115,18 @@ async function findByName(name, parent) {
   return j.files?.[0] || null;
 }
 
-// find or create the MaHaHealthHub folder
+// find or create the Healthnosis folder
 async function ensureFolder() {
   if (folderId) return folderId;
-  const f = await findByName(FOLDER_NAME, null);
+  let f = await findByName(FOLDER_NAME, null);
+  if (!f) {
+    // pre-rebrand folder — rename it in place so existing backups carry over
+    const old = await findByName(OLD_FOLDER_NAME, null);
+    if (old && (await api('files/' + old.id + '?fields=mimeType')).mimeType === 'application/vnd.google-apps.folder') {
+      await api('files/' + old.id, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ name: FOLDER_NAME }) }).catch(() => {});
+      f = old;
+    }
+  }
   if (f && (await api('files/' + f.id + '?fields=mimeType')).mimeType === 'application/vnd.google-apps.folder') {
     folderId = f.id;
   } else {
@@ -209,9 +218,9 @@ function driveExports() {
   J('journal.json', S.journal || []);
   C('activity-log', activityLog(S));
   files.push(['README.txt',
-    'MaHaHealthHub Drive backup\n' +
+    'Healthnosis Drive backup\n' +
     '==========================\n\n' +
-    'This folder is a complete portable copy of a MaHaHealthHub account.\n' +
+    'This folder is a complete portable copy of a Healthnosis account.\n' +
     'It was created automatically by the app — you can read every file directly,\n' +
     'and it survives even if the app account is deleted.\n\n' +
     'backup.json       full app state — used to restore into a fresh account\n' +
@@ -227,12 +236,13 @@ function backupPayload() {
   const S = getState();
   const data = { ...S };
   delete data._pushSig; delete data._reminded;
-  return JSON.stringify({ app: 'recoveryos', v: 2, ts: Date.now(), email: driveEmail, data });
+  return JSON.stringify({ app: 'healthnosis', v: 2, ts: Date.now(), email: driveEmail, data });
 }
 
 // locate the backup.json used for restore: folder child first, legacy root file second
 async function findBackupFile() {
-  const f = await findByName(FOLDER_NAME, null);
+  let f = await findByName(FOLDER_NAME, null);
+  if (!f) f = await findByName(OLD_FOLDER_NAME, null);
   if (f) {
     const mf = await api('files/' + f.id + '?fields=mimeType');
     if (mf.mimeType === 'application/vnd.google-apps.folder') {

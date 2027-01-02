@@ -1,6 +1,6 @@
 {
-  "name": "MaHaHealthHub",
-  "short_name": "MaHaHealthHub",
+  "name": "Healthnosis",
+  "short_name": "Healthnosis",
   "description": "Personal Recovery Companion \u2014 track recovery after illness, injury or surgery. Not a medical device.",
   "start_url": "/app/",
   "scope": "./",

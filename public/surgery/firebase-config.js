@@ -1,4 +1,4 @@
-// Firebase configuration for MaHaHealthHub — project "orangnight".
+// Firebase configuration for Healthnosis — project "orangnight".
 // These values are public by design (they ship in the web app anyway).
 window.FIREBASE_CONFIG = {
   apiKey: "AIzaSyBPg1ZBwIb4EgPPj0ub9gMEpSYv0m0onLw",

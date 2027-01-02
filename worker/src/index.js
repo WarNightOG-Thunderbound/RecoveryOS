@@ -1,4 +1,4 @@
-// RecoveryOS push worker — Cloudflare Worker + Cron + KV.
+// Healthnosis push worker — Cloudflare Worker + Cron + KV.
 // Receives push subscriptions from the web app (auth: Firebase ID token),
 // stores them in KV, and every minute sends Web Push to whoever is due.
 import { buildPushPayload } from '@block65/webcrypto-web-push';
@@ -107,12 +107,12 @@ export default {
       let dirty = false, dead = false;
 
       const due = [];
-      for (const t of rec.times || []) if (t.t === nowT && rec.fired[t.t] !== day) due.push({ firedKey: t.t, tag: 'a:' + t.t, title: 'RecoveryOS — ' + t.label, body: t.label });
+      for (const t of rec.times || []) if (t.t === nowT && rec.fired[t.t] !== day) due.push({ firedKey: t.t, tag: 'a:' + t.t, title: 'Healthnosis — ' + t.label, body: t.label });
       if (rec.checkin && rec.checkin.t === nowT && rec.fired.checkin !== day)
-        due.push({ firedKey: 'checkin', tag: 'checkin', title: 'RecoveryOS', body: 'Time for your daily check-in.' });
+        due.push({ firedKey: 'checkin', tag: 'checkin', title: 'Healthnosis', body: 'Time for your daily check-in.' });
       for (const ev of rec.events || [])
         if (ev.d === day && ev.t === nowT && rec.fired['ev:' + ev.d + ':' + ev.t] !== day)
-          due.push({ firedKey: 'ev:' + ev.d + ':' + ev.t, tag: 'ev:' + ev.d + ':' + ev.t, title: 'RecoveryOS — ' + ev.label, body: ev.label + ' — today at ' + ev.t });
+          due.push({ firedKey: 'ev:' + ev.d + ':' + ev.t, tag: 'ev:' + ev.d + ':' + ev.t, title: 'Healthnosis — ' + ev.label, body: ev.label + ' — today at ' + ev.t });
 
       for (const d of due) {
         const r = await send(env, rec, d.title, d.body, d.tag);

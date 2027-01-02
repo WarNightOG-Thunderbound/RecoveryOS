@@ -1,4 +1,4 @@
-# RecoveryOS — Hackathon Presentation Script
+# Healthnosis — Hackathon Presentation Script
 
 *Theme: Disease Detection & Prevention · ~5 minute pitch + 2 minute demo*
 
@@ -6,7 +6,7 @@
 
 ## Opening (30s)
 
-"Every year, millions of people recover from surgery or illness with almost no support between hospital discharge and their next appointment. They forget medications, miss warning signs, and show up to doctors with zero data. RecoveryOS is a personal recovery companion that closes that gap — it reads your medical documents, watches for warning signs, reminds you what matters, and keeps a complete private health record. It's a prototype — but it's built to production patterns, and everything you see is live at orangnight.web.app."
+"Every year, millions of people recover from surgery or illness with almost no support between hospital discharge and their next appointment. They forget medications, miss warning signs, and show up to doctors with zero data. Healthnosis is a personal recovery companion that closes that gap — it reads your medical documents, watches for warning signs, reminds you what matters, and keeps a complete private health record. It's a prototype — but it's built to production patterns, and everything you see is live at orangnight.web.app."
 
 ## The problem (30s)
 
@@ -28,20 +28,20 @@
 
 ## Why it matters / close (30s)
 
-"RecoveryOS is a prototype — and we're honest about that. It can't diagnose, and it says so everywhere. But it does something real apps don't: it closes the detection-to-prevention loop using only free infrastructure and on-device privacy. A patient uploads one document and gets alerts, a diet plan, medication safety checks, daily reminders, and a doctor-ready summary — automatically. That's disease detection and prevention you can actually use. Thank you."
+"Healthnosis is a prototype — and we're honest about that. It can't diagnose, and it says so everywhere. But it does something real apps don't: it closes the detection-to-prevention loop using only free infrastructure and on-device privacy. A patient uploads one document and gets alerts, a diet plan, medication safety checks, daily reminders, and a doctor-ready summary — automatically. That's disease detection and prevention you can actually use. Thank you."
 
 ## Likely judge Q&A
 
 - **"Is it medically accurate?"** — Screeners are validated instruments; drug data is official FDA labels; the face scan and food ratings are clearly labelled heuristics, not diagnostics. The app repeatedly defers to doctors — by design.
 - **"Privacy concerns?"** — Local-first: photos and documents never leave the device unless the user opts into sync; per-user Firebase security rules; the push worker verifies Firebase ID tokens; a full data inventory is in Menu.
-- **"Why not just use an existing app?"** — Existing tools do one job. RecoveryOS is the only one combining document AI, validated screeners, food scanning, surgical tracking, and real push reminders in one private place — at zero cost.
+- **"Why not just use an existing app?"** — Existing tools do one job. Healthnosis is the only one combining document AI, validated screeners, food scanning, surgical tracking, and real push reminders in one private place — at zero cost.
 - **"Scalability?"** — Serverless throughout: Firebase Spark + Cloudflare free tiers handle thousands of users; heavy compute (CV, OCR) is on-device by design.
 - **"What's next?"** — Wearable integrations (heart-rate, glucose), FHIR/EHR import, clinician dashboard, on-device ML model fine-tuning for wound photos.
 
 ## Timed 3:30 cut (record to this)
 
 **0:00–0:20 — Hook**
-"After a hospital discharge, patients get a pile of papers — and problems develop silently until the next appointment weeks away. RecoveryOS is a free, private recovery companion that reads your documents, builds your plan automatically, and watches for warning signs every day."
+"After a hospital discharge, patients get a pile of papers — and problems develop silently until the next appointment weeks away. Healthnosis is a free, private recovery companion that reads your documents, builds your plan automatically, and watches for warning signs every day."
 
 **0:20–1:10 — The magic: one upload**
 "Watch — I upload a discharge summary. On-device OCR extracts the text, finds my conditions and medications, and instantly builds my recovery plan: alerts for warning signs, a diet built for *my* conditions, drug-interaction checks, and a doctor-ready summary. Zero manual entry."
@@ -56,4 +56,4 @@
 "Everything heavy runs on-device — face analysis, OCR, barcode, even food object detection in the browser — photos never leave the phone. The AI layer is a provider pool with bring-your-own-key support, so it costs nothing to run. PWA — installs everywhere."
 
 **3:20–3:30 — Close**
-"RecoveryOS: one private place that detects, prevents, and tracks recovery — built entirely on free infrastructure. Thank you."
+"Healthnosis: one private place that detects, prevents, and tracks recovery — built entirely on free infrastructure. Thank you."

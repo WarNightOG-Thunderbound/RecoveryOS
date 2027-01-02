@@ -1,4 +1,4 @@
-// RecoveryOS AI gateway — OpenAI-compatible proxy with automatic provider failover.
+// Healthnosis AI gateway — OpenAI-compatible proxy with automatic provider failover.
 // Holds provider keys as Worker secrets; site users need no keys.
 // Deploy: wrangler deploy
 // Add keys: wrangler secret put GROQ_KEY / GEMINI_KEY / OPENROUTER_KEY / CEREBRAS_KEY / MISTRAL_KEY

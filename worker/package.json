@@ -1,5 +1,5 @@
 {
-  "name": "recoveryos-push-worker",
+  "name": "healthnosis-push-worker",
   "private": true,
   "version": "1.0.0",
   "scripts": { "deploy": "wrangler deploy" },

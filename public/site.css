@@ -1,4 +1,4 @@
-/* RecoveryOS website — flat editorial design system.
+/* Healthnosis website — flat editorial design system.
    Palette: #0E1012 bg · #15181B surface · #1E2227 raised · #2A2E34 border
    text #ECEAE4 · muted #9AA0A8 · accent #4FD1A5. No gradients, no blur, no shadows. */
 :root{color-scheme:dark;--bg:#0E1012;--s1:#15181B;--s2:#1E2227;--line:#2A2E34;--line2:#3A3F46;--tx:#ECEAE4;--mut:#9AA0A8;--acc:#4FD1A5;--acc-ink:#0B0D10;--red:#F0807F}
