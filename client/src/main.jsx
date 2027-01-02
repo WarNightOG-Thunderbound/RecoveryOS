@@ -37,8 +37,14 @@ function Gate() {
       // populate S.user with profile
       import('./store').then(m => m.pull && m.pull());
       setReady(true);
-      // Drive backup: silent reconnect + offer restore if cloud copy is newer
-      initDrive().then(async () => {
+      // Drive backup: silent reconnect + offer restore if cloud copy is newer.
+      // Wait for the first user gesture — GIS opens a popup for consent and
+      // browsers block popups that aren't triggered by a click/keypress.
+      const onGesture = fn => {
+        const h = () => { removeEventListener('pointerdown', h); removeEventListener('keydown', h); fn(); };
+        addEventListener('pointerdown', h); addEventListener('keydown', h);
+      };
+      onGesture(() => initDrive().then(async () => {
         if (!driveConnected()) return;
         try {
           const remote = await checkRemoteBackup();
@@ -46,7 +52,7 @@ function Gate() {
             if (confirm('Found a newer MaHaHealthHub backup in your Google Drive (' + new Date(remote.ts).toLocaleString() + '). Restore it to this device?')) await restoreBackup();
           }
         } catch (e) {}
-      });
+      }));
     });
   }, []);
 
