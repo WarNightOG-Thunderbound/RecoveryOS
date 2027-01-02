@@ -6,6 +6,7 @@ import { Card, Pill as Tag } from '../components/ui';
 import { OPS, ANGLES, MILESTONES, isHeart, opOf, dayNum, todayStr, lines, RED_WORDS, AMB_WORDS } from '../surgdata';
 import { drugName, lookupDrug, interactions, timing } from '../meds';
 import { classifyWound } from '../woundmodel';
+import { ppgEngineHR, fusePulse } from '../ppg';
 
 const empty = () => ({ p: null, log: [], hr: [], ph: [], rx: [] });
 const sevOf = r => r.startsWith('Get') ? 'urgent' : r.startsWith('Call') ? 'warn' : 'info';
@@ -25,9 +26,9 @@ function measurePulse(video, onProgress, onDone) {
       last = now;
       x.drawImage(video, video.videoWidth / 4, video.videoHeight / 4, video.videoWidth / 2, video.videoHeight / 2, 0, 0, 40, 40);
       const d = x.getImageData(0, 0, 40, 40).data;
-      let r = 0, g = 0;
-      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; }
-      a.push({ t: now - t0, r: r / 1600, g: g / 1600 });
+      let r = 0, g = 0, b = 0;
+      for (let i = 0; i < d.length; i += 4) { r += d[i]; g += d[i + 1]; b += d[i + 2]; }
+      a.push({ t: now - t0, r: r / 1600, g: g / 1600, b: b / 1600 });
       onProgress(Math.round(now - t0));
     }
     if (now - t0 < 30 && !video.ended) requestAnimationFrame(tick);
@@ -220,16 +221,24 @@ export default function SurgeryPage() {
     measStop.current = measurePulse(videoRef.current, s => setPulseMsg('Reading… ' + s + ' s'), a => {
       stopStream(); setPulseBusy(false);
       const res = pulseResult(a);
-      if (res.err) setPulseMsg(res.err);
+      // second estimator: trained PPG engine (ppg_combined) on the same RGB frames.
+      // Agreement within 5 BPM -> fused, higher-confidence reading.
+      const lib = ppgEngineHR(a, { windowSec: 6, hopSec: 3 });
+      const fused = fusePulse(res.err ? null : res.bpm, lib);
+      const bpmF = fused && !fused.disagree ? fused.bpm : null;
+      if (res.err && !bpmF) setPulseMsg(res.err);
       else {
+        const bpm = bpmF || res.bpm;
         const old = (sx.hr || []).map(h => h.bpm).sort((x, y) => x - y), base = old[old.length >> 1];
-        const jump = old.length > 2 && Math.abs(res.bpm - base) >= 15;
-        const flag = res.irr || jump || res.bpm > 110 || res.bpm < 50;
-        setSx(cur => ({ ...cur, hr: [{ d: today(), bpm: res.bpm, irr: res.irr }, ...(cur.hr || [])] }));
+        const jump = old.length > 2 && Math.abs(bpm - base) >= 15;
+        const flag = res.irr || jump || bpm > 110 || bpm < 50;
+        setSx(cur => ({ ...cur, hr: [{ d: today(), bpm, irr: res.irr, m: fused && fused.fused ? 'fused' : 'single' }, ...(cur.hr || [])] }));
         setPulseMsg((res.rhythm ? (res.irr ? 'Beats look irregular.' : 'Beats look regular.') : 'Rhythm not checked: it needs a clean 30-second recording.') +
+          (fused && fused.fused ? ' Dual-method verified.' : '') +
+          (fused && fused.disagree ? ' Two methods disagreed — treat this reading with caution.' : '') +
           (jump ? ' This differs from your usual ' + base + '.' : '') +
           (flag ? ' Rest, measure again, and call your care team today. With chest pain, fainting or breathlessness, call emergency services.' : ' A normal reading cannot rule out a problem.') +
-          ' — ' + res.bpm + ' bpm');
+          ' — ' + bpm + ' bpm');
       }
     });
   }
@@ -238,7 +247,7 @@ export default function SurgeryPage() {
     if (!f || !videoRef.current) return;
     stopStream();
     videoRef.current.src = URL.createObjectURL(f);
-    videoRef.current.onloadeddata = () => { videoRef.current.play(); setPulseBusy(true); measStop.current = measurePulse(videoRef.current, s => setPulseMsg('Reading… ' + s + ' s'), a => { setPulseBusy(false); const res = pulseResult(a); setPulseMsg(res.err || ('Pulse: ' + res.bpm + ' bpm. ' + (res.rhythm ? (res.irr ? 'Beats look irregular.' : 'Beats look regular.') : 'Rhythm not checked.'))); }); };
+    videoRef.current.onloadeddata = () => { videoRef.current.play(); setPulseBusy(true); measStop.current = measurePulse(videoRef.current, s => setPulseMsg('Reading… ' + s + ' s'), a => { setPulseBusy(false); const res = pulseResult(a); const lib = ppgEngineHR(a, { windowSec: 6, hopSec: 3 }); const fused = fusePulse(res.err ? null : res.bpm, lib); const bpm = fused && !fused.disagree ? fused.bpm : res.bpm; setPulseMsg(res.err && !fused ? res.err : ('Pulse: ' + bpm + ' bpm' + (fused && fused.fused ? ' (dual-method verified)' : '') + '. ' + (res.rhythm ? (res.irr ? 'Beats look irregular.' : 'Beats look regular.') : 'Rhythm not checked.'))); }); };
   }
 
   /* ---------- wound photo ---------- */
