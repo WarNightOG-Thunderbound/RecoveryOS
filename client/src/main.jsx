@@ -11,7 +11,7 @@ import './styles.css';
 function Splash() {
   return (
     <div className="splash">
-      <div className="splash-logo">MH</div>
+      <div className="splash-logo">HN</div>
       <div className="splash-bar"><i /></div>
       <small>Healthnosis</small>
     </div>

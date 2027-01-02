@@ -5,6 +5,9 @@ import { useStore, mutate, today } from '../store';
 import { allFindings } from '../analyze';
 import { MEDS } from '../knowledge';
 import { Card, Pill as Tag } from '../components/ui';
+import { OPS } from '../surgdata';
+
+const GOALS = ['Recovering from surgery', 'Managing an illness or condition', 'General wellness & prevention', 'Mental health & stress'];
 
 const dkey = () => today();
 const MOODS = ['Rough', 'Okay', 'Good', 'Great'];
@@ -132,12 +135,53 @@ export default function TodayPage({ go }) {
   };
   const VITAL_TYPES = [['bp', 'Blood pressure'], ['weight', 'Weight (kg)'], ['sugar', 'Blood sugar (mg/dL)']];
 
+  const [goal, setGoal] = useState(S.profile?.goal || '');
+  const [opIdx, setOpIdx] = useState(S.surg?.p?.op ?? '');
+  const [opDate, setOpDate] = useState(S.surg?.p?.date || today());
+  const showSetup = !S.profile?.onboarded;
+  function saveSetup(skip) {
+    mutate(s => ({
+      profile: { ...s.profile, onboarded: true, goal: skip ? s.profile?.goal || '' : goal },
+      surg: (!skip && goal === GOALS[0] && opIdx !== '')
+        ? { p: { op: +opIdx, date: opDate || today(), until: '', meds: '', watch: '', other: '' }, log: [], hr: [], ph: [], rx: [] }
+        : s.surg,
+    }));
+  }
+
   return (
     <div className="page">
       <motion.div initial={{ opacity: 0, y: 16 }} animate={{ opacity: 1, y: 0 }}>
         <h1 className="page-title">Today</h1>
         <p className="page-sub">Check in, track doses, never miss a follow-up.</p>
       </motion.div>
+
+      {showSetup && (
+        <Card title="Welcome to Healthnosis" sub="two quick questions — sets up your personal recovery plan">
+          <p className="muted" style={{ fontSize: '.85rem', marginBottom: 8 }}><b>What's your goal?</b></p>
+          <div className="chips" style={{ marginBottom: 14 }}>
+            {GOALS.map(g => <button key={g} className={'btn sm ' + (goal === g ? 'primary' : 'ghost')} onClick={() => setGoal(g)}>{g}</button>)}
+          </div>
+          {goal === GOALS[0] && (
+            <div className="row2" style={{ marginBottom: 12 }}>
+              <div>
+                <label className="muted" style={{ fontSize: '.82rem' }}>Which surgery?</label>
+                <select className="inp" value={opIdx} onChange={e => setOpIdx(e.target.value)}>
+                  <option value="">Choose…</option>
+                  {OPS.map((o, i) => <option key={i} value={i}>{o.n}</option>)}
+                </select>
+              </div>
+              <div>
+                <label className="muted" style={{ fontSize: '.82rem' }}>Date of surgery</label>
+                <input className="inp" type="date" value={opDate} onChange={e => setOpDate(e.target.value)} />
+              </div>
+            </div>
+          )}
+          <div className="row-gap">
+            <button className="btn primary" onClick={() => saveSetup(false)} disabled={!goal}>Start my plan</button>
+            <button className="btn ghost" onClick={() => saveSetup(true)}>I'll do this later</button>
+          </div>
+        </Card>
+      )}
 
       {nudges.length > 0 && (
         <Card title="Suggestions" sub="things that may need attention">
