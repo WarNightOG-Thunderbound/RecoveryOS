@@ -63,6 +63,7 @@ function getToken(prompt) {
           if (r.error) return rej(new Error(r.error_description || r.error));
           accessToken = r.access_token;
           tokenExp = Date.now() + (r.expires_in || 3600) * 1000 - 60000;
+          scheduleRefresh();
           res(accessToken);
         },
       });
@@ -71,13 +72,38 @@ function getToken(prompt) {
   });
 }
 
+// proactive token refresh: renew ~5 min before expiry so the session never
+// drops mid-use. If silent refresh fails (browser blocks Google's hidden
+// iframe), retry once on the user's next interaction instead of spamming popups.
+let refreshTimer = null, gestureArmed = false;
+function scheduleRefresh() {
+  clearTimeout(refreshTimer);
+  if (!accessToken) return;
+  refreshTimer = setTimeout(silentRefresh, Math.max(30000, tokenExp - Date.now() - 5 * 60000));
+}
+// silent token fetch that can't hang: GIS may open a popup with no user gesture
+// and never call back — cap the wait so callers fail fast instead of stalling.
+function silentToken() {
+  return Promise.race([getToken(''), new Promise((_, rej) => setTimeout(() => rej(new Error('silent auth timeout')), 20000))]);
+}
+async function silentRefresh() {
+  try { await silentToken(); emit(); scheduleRefresh(); }
+  catch (e) { armGestureRetry(); }
+}
+function armGestureRetry() {
+  if (gestureArmed || !getState().settings?.driveConnected) return;
+  gestureArmed = true;
+  const h = () => { removeEventListener('pointerdown', h); removeEventListener('keydown', h); gestureArmed = false; silentRefresh(); };
+  addEventListener('pointerdown', h); addEventListener('keydown', h);
+}
+
 async function api(path, opts = {}, retry = true) {
-  if (Date.now() > tokenExp) await getToken('');
+  if (Date.now() > tokenExp) { accessToken = null; await silentToken(); }
   const r = await fetch('https://www.googleapis.com/drive/v3/' + path, {
     ...opts,
     headers: { Authorization: 'Bearer ' + accessToken, ...(opts.headers || {}) },
   });
-  if (r.status === 401 && retry) { accessToken = null; await getToken(''); return api(path, opts, false); }
+  if (r.status === 401 && retry) { accessToken = null; await silentToken(); return api(path, opts, false); }
   if (!r.ok) throw new Error('Drive API ' + r.status);
   return r.status === 204 ? null : r.json();
 }
@@ -278,14 +304,14 @@ export async function restoreBackup() {
   return true;
 }
 
-// silent reconnect on app start (prompt:'' works while consent is valid)
+// silent reconnect on app start (prompt:'' works while consent is valid).
+// Caller should invoke inside a user gesture — GIS may need a popup for consent.
 export async function initDrive() {
   const S = getState();
   if (!driveReady() || !S.settings?.driveConnected) return;
   try {
     await loadGIS();
-    await getToken('');
-    emit();
+    await silentRefresh();
   } catch (e) { /* consent expired — user reconnects from Menu */ }
 }
 
