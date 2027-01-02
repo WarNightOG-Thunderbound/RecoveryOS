@@ -103,7 +103,7 @@ export default function App() {
   return (
     <div className="shell">
       <aside className="side">
-        <div className="brand"><span className="brand-mark">RO</span> MaHaHealthHub</div>
+        <div className="brand"><span className="brand-mark">MH</span> MaHaHealthHub</div>
         <nav>
           {GROUPS.map(g => (
             <div key={g.label} className="nav-group">
