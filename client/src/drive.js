@@ -1,15 +1,42 @@
 // Google Drive backup — user's own Drive becomes the backup + cross-device store.
 // Uses Google Identity Services token client + Drive API v3 with drive.file scope
 // (app can only see files it created — nothing else in the user's Drive).
+// Layout in the user's Drive:
+//   MaHaHealthHub/
+//     backup.json          full state snapshot (used for restore)
+//     profile.json         profile + account info
+//     settings.json        app settings
+//     checkins.csv         daily check-ins (pain, sleep, symptoms)
+//     vitals.csv           BP, weight, blood sugar…
+//     heart-rate.csv       rPPG BPM readings
+//     face-scans.csv       camera wellness scans
+//     psych-screeners.csv  PHQ-9, GAD-7, ASRS…
+//     foods.csv            meal logs
+//     documents.csv        uploaded document records
+//     alerts.csv           alerts + custom watch items
+//     water.csv            water intake
+//     assistant-chats.csv  assistant conversation history
+//     ai-memory.json       facts the assistant remembers
+//     medications.json     med list + schedules
+//     appointments.csv     follow-ups and tests
+//     conditions.json      tracked conditions
+//     surgery.json         surgery tracker (profile, logs, wound photos)
+//     journal.json         journal entries
+//     activity-log.csv     every event merged chronologically
+//     README.txt           what this folder is
 // Requires GOOGLE_CLIENT_ID (OAuth Web client) in firebase.js.
 import { getState, setState } from './store';
 import { GOOGLE_CLIENT_ID } from './firebase.js';
 
 const SCOPE = 'https://www.googleapis.com/auth/drive.file';
-const FILE_NAME = 'MaHaHealthHub-Backup.json';
+const FOLDER_NAME = 'MaHaHealthHub';
+const BACKUP_NAME = 'backup.json';
+const LEGACY_NAME = 'MaHaHealthHub-Backup.json';
 const GIS = 'https://accounts.google.com/gsi/client';
 
-let tokenClient = null, accessToken = null, tokenExp = 0, driveEmail = null, fileId = null;
+let tokenClient = null, accessToken = null, tokenExp = 0, driveEmail = null;
+let folderId = null, legacyId = null;
+const childIds = {}; // filename -> drive file id (this session)
 const listeners = new Set();
 export const driveReady = () => !!GOOGLE_CLIENT_ID;
 export const driveConnected = () => !!accessToken;
@@ -55,19 +82,144 @@ async function api(path, opts = {}, retry = true) {
   return r.status === 204 ? null : r.json();
 }
 
-// find our backup file id (created by this app only)
-async function findFile() {
-  if (fileId) return fileId;
-  const j = await api("files?q=name='" + FILE_NAME + "' and trashed=false&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1");
-  fileId = j.files?.[0]?.id || null;
-  return fileId;
+async function findByName(name, parent) {
+  const q = "name='" + name + "' and trashed=false" + (parent ? " and '" + parent + "' in parents" : '');
+  const j = await api('files?q=' + encodeURIComponent(q) + '&fields=files(id,modifiedTime)&orderBy=modifiedTime desc&pageSize=1');
+  return j.files?.[0] || null;
+}
+
+// find or create the MaHaHealthHub folder
+async function ensureFolder() {
+  if (folderId) return folderId;
+  const f = await findByName(FOLDER_NAME, null);
+  if (f && (await api('files/' + f.id + '?fields=mimeType')).mimeType === 'application/vnd.google-apps.folder') {
+    folderId = f.id;
+  } else {
+    const meta = await api('files?fields=id', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ name: FOLDER_NAME, mimeType: 'application/vnd.google-apps.folder' }),
+    });
+    folderId = meta.id;
+  }
+  return folderId;
+}
+
+// create-or-update a file inside the folder; caches ids for the session
+async function putChild(name, body, mime) {
+  await ensureFolder();
+  let id = childIds[name];
+  if (!id) {
+    const f = await findByName(name, folderId);
+    id = f ? f.id : null;
+    if (id) childIds[name] = id;
+  }
+  if (id) {
+    await api('files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': mime }, body });
+    return;
+  }
+  const meta = await api('files?fields=id', {
+    method: 'POST', headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ name, parents: [folderId], mimeType: mime }),
+  });
+  childIds[name] = meta.id;
+  await api('files/' + meta.id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': mime }, body });
+}
+
+/* ---------- export builders ---------- */
+const csvCell = v => {
+  const s = v == null ? '' : typeof v === 'object' ? JSON.stringify(v) : String(v);
+  return /[",\n]/.test(s) ? '"' + s.replace(/"/g, '""') + '"' : s;
+};
+function toCSV(rows) {
+  rows = rows || [];
+  if (!rows.length) return '';
+  const keys = [...new Set(rows.flatMap(r => Object.keys(r || {})))];
+  return [keys.join(','), ...rows.map(r => keys.map(k => csvCell(r[k])).join(','))].join('\n');
+}
+
+function activityLog(S) {
+  const rows = [];
+  const push = (d, ts, type, detail) => { if (d || ts) rows.push({ time: ts || (d ? d + ' 00:00' : ''), type, detail }); };
+  for (const e of S.log || []) push(e.d, e.ts, 'check-in', [e.pain != null ? 'pain ' + e.pain : null, e.r, e.n].filter(Boolean).join(' | '));
+  for (const v of S.vitals || []) push(v.d, v.ts, 'vital', (v.type || '') + ': ' + (v.type === 'bp' ? v.sys + '/' + v.dia : v.val));
+  for (const h of S.hr || []) push(h.d, h.ts, 'heart-rate', h.bpm + ' bpm' + (h.m ? ' (' + h.m + ')' : ''));
+  for (const s of S.scans || []) push(s.d, s.ts, 'face-scan', 'wellness score ' + s.score);
+  for (const t of S.tests || []) push(t.d, t.ts, 'screener', (t.name || '') + ' ' + (t.score ?? ''));
+  for (const f of S.foods || []) push(f.d, f.ts, 'food', (f.name || '') + ' ~' + Math.round(f.kcal || 0) + ' kcal');
+  for (const d of S.docs || []) push(d.d, d.ts, 'document', d.name || '');
+  for (const a of S.alerts || []) push(a.d, a.ts, 'alert', a.text || a.title || '');
+  for (const w of S.waterLog || []) push(w.d, w.ts, 'water', w.n + ' glasses');
+  for (const c of S.conds || []) push(c.d, c.ts, 'condition', c.name || '');
+  for (const a of S.appts || []) push(null, null, 'appointment', (a.dt || '') + ' ' + (a.title || ''));
+  for (const m of S.meds || []) push(null, null, 'medication', m.name || '');
+  for (const m of S.assistant || []) push(null, m.ts, 'assistant', String(m.q || m.text || m.a || '').slice(0, 160));
+  for (const j of S.journal || []) push(j.d, j.ts, 'journal', String(j.text || j.body || '').slice(0, 160));
+  rows.sort((a, b) => String(a.time).localeCompare(String(b.time)));
+  return rows;
+}
+
+function driveExports() {
+  const S = getState();
+  const files = [];
+  const J = (name, obj) => files.push([name, JSON.stringify(obj, null, 1), 'application/json']);
+  const C = (name, rows) => files.push([name + '.csv', toCSV(rows), 'text/csv']);
+  J('profile.json', { profile: S.profile || {}, account: S.user || {} });
+  J('settings.json', S.settings || {});
+  C('checkins', S.log);
+  C('vitals', S.vitals);
+  C('heart-rate', S.hr);
+  C('face-scans', S.scans);
+  C('psych-screeners', S.tests);
+  C('foods', S.foods);
+  C('documents', S.docs);
+  C('alerts', S.alerts);
+  C('water', [...(S.waterLog || []), ...(S.water ? [S.water] : [])]);
+  C('assistant-chats', S.assistant);
+  J('ai-memory.json', S.aiMemory || {});
+  J('medications.json', S.meds || []);
+  C('appointments', S.appts);
+  J('conditions.json', S.conds || []);
+  J('surgery.json', S.surg || {});
+  J('journal.json', S.journal || []);
+  C('activity-log', activityLog(S));
+  files.push(['README.txt',
+    'MaHaHealthHub Drive backup\n' +
+    '==========================\n\n' +
+    'This folder is a complete portable copy of a MaHaHealthHub account.\n' +
+    'It was created automatically by the app — you can read every file directly,\n' +
+    'and it survives even if the app account is deleted.\n\n' +
+    'backup.json       full app state — used to restore into a fresh account\n' +
+    '*.csv / *.json    the same data split into readable per-feature files\n' +
+    'activity-log.csv  every event (check-ins, vitals, scans, meals, alerts…) in time order\n\n' +
+    'Exported: ' + new Date().toISOString() + '\n' +
+    'Account: ' + (driveEmail || 'unknown') + '\n',
+    'text/plain']);
+  return files;
 }
 
 function backupPayload() {
   const S = getState();
   const data = { ...S };
   delete data._pushSig; delete data._reminded;
-  return JSON.stringify({ app: 'recoveryos', v: 1, ts: Date.now(), email: driveEmail, data });
+  return JSON.stringify({ app: 'recoveryos', v: 2, ts: Date.now(), email: driveEmail, data });
+}
+
+// locate the backup.json used for restore: folder child first, legacy root file second
+async function findBackupFile() {
+  const f = await findByName(FOLDER_NAME, null);
+  if (f) {
+    const mf = await api('files/' + f.id + '?fields=mimeType');
+    if (mf.mimeType === 'application/vnd.google-apps.folder') {
+      folderId = f.id;
+      const b = await findByName(BACKUP_NAME, folderId);
+      if (b) return b;
+    }
+  }
+  if (!legacyId) {
+    const l = await findByName(LEGACY_NAME, null);
+    legacyId = l ? l.id : null;
+  }
+  return legacyId ? { id: legacyId } : null;
 }
 
 export function warmDrive() { return driveReady() ? loadGIS().catch(() => {}) : Promise.resolve(); }
@@ -88,19 +240,18 @@ export async function connectDrive() {
 
 export async function backupNow() {
   if (!accessToken) return false;
-  const body = backupPayload();
-  const id = await findFile();
-  if (id) {
-    await api('files/' + id + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
-  } else {
-    // create then upload media
-    const meta = await api('files?fields=id', {
-      method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ name: FILE_NAME, mimeType: 'application/json' }),
-    });
-    fileId = meta.id;
-    await api('files/' + fileId + '?uploadType=media', { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body });
+  await ensureFolder();
+  // full state snapshot (restore source)
+  await putChild(BACKUP_NAME, backupPayload(), 'application/json');
+  // readable per-feature exports + merged activity log
+  for (const [name, body, mime] of driveExports()) {
+    try { await putChild(name, body, mime); } catch (e) { /* one bad file shouldn't kill the backup */ }
   }
+  // trash the old single-file backup if it exists — folder layout replaces it
+  try {
+    if (!legacyId) { const l = await findByName(LEGACY_NAME, null); legacyId = l ? l.id : null; }
+    if (legacyId) { await api('files/' + legacyId, { method: 'PATCH', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ trashed: true }) }); legacyId = null; }
+  } catch (e) {}
   setState(s => ({ settings: { ...s.settings, driveLastBackup: Date.now() } }));
   emit();
   return true;
@@ -108,10 +259,10 @@ export async function backupNow() {
 
 export async function checkRemoteBackup() {
   if (!accessToken) return null;
-  const id = await findFile();
-  if (!id) return null;
-  const meta = await api('files/' + id + '?fields=modifiedTime,size');
-  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + id + '?alt=media', { headers: { Authorization: 'Bearer ' + accessToken } });
+  const f = await findBackupFile();
+  if (!f) return null;
+  const meta = await api('files/' + f.id + '?fields=modifiedTime,size');
+  const r = await fetch('https://www.googleapis.com/drive/v3/files/' + f.id + '?alt=media', { headers: { Authorization: 'Bearer ' + accessToken } });
   if (!r.ok) throw new Error('Drive download ' + r.status);
   const j = await r.json();
   return { ts: j.ts || 0, data: j.data, modifiedTime: meta.modifiedTime };
